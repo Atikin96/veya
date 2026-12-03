@@ -32,7 +32,7 @@ merged; `main` stays green.
 | A1 | Pipeline diagram: checks → build → tests → artifacts → deployment | Mermaid diagrams (overview, detailed job graph, deployment sequence, production topology) | [README.md §2](README.md#2-cicd-in-one-picture), [PIPELINE.md §1](PIPELINE.md#1-diagram), [DEPLOYMENT.md §1–2](DEPLOYMENT.md#1-environments) | rendered by GitHub | — | PASS |
 | A2 | GitHub Actions described and justified | reasons, features used, alternatives | [README.md §3](README.md#3-why-github-actions) | — | — | PASS |
 | A3 | Every automated stage explained | job-by-job, step-by-step tables | [PIPELINE.md §3](PIPELINE.md#3-jobs-and-steps) | — | — | PASS |
-| A4 | Artifacts listed with purpose | 7 artifacts + GHCR image, retention | [PIPELINE.md §4](PIPELINE.md#4-artifacts) | downloaded from E1 | E1 | PASS |
+| A4 | Artifacts listed with purpose | 7 artifacts + GHCR image, retention | [PIPELINE.md §4](PIPELINE.md#4-artifacts) | present in E1 (names and sizes via the API; download needs sign-in) | E1 | PASS |
 | A5 | Development, testing, production environments | comparison table + topology | [DEPLOYMENT.md §1](DEPLOYMENT.md#1-environments) | — | — | PASS |
 | A6 | Triggers and deployment procedure | trigger table, step-by-step CD | [PIPELINE.md §2](PIPELINE.md#2-triggers), [DEPLOYMENT.md §2–4](DEPLOYMENT.md#2-how-a-deployment-works) | — | — | PASS |
 | A7 | Secret management and security controls | secret inventory, controls | [DEPLOYMENT.md §6](DEPLOYMENT.md#6-secret-management-and-security-controls), [PIPELINE.md §6](PIPELINE.md#6-security-of-the-pipeline) | — | — | PASS |
@@ -49,14 +49,14 @@ merged; `main` stays green.
 | B3 | Dependency / security scanning | OSV (runtime deps), gitleaks (history), dependency-review (PRs), Trivy (image), CodeQL | `ci.yml` jobs `security`, `docker-image`; `codeql.yml` | all green on E1; Trivy found and the Dockerfile fixed 3 HIGH OS CVEs | E1, E9 | PASS |
 | B4 | Mandatory checks fail the workflow | every tool runs with fail-on-violation; `needs:` chain | `ci.yml` | E2–E7 | E2–E7 | PASS |
 | B5 | Build with Maven Wrapper | `./mvnw -B -ntp package` | job `build` | E1 | E1 | PASS |
-| B6 | Dependency caching | `setup-java cache: maven`; BuildKit GHA cache | all Java jobs; `docker-image` | cache restore visible in E1 logs | E1 | PASS |
+| B6 | Dependency caching | `setup-java cache: maven`; BuildKit GHA cache | all Java jobs; `docker-image` | configured in every Java job (cache hits are shown in the job logs) | E1 | PASS |
 | B7 | Fail on compilation / build errors | `-Werror`; Maven exit code | `code-checks`, `build` | E4 | E4 | PASS |
-| B8 | Downloadable build artifacts | `backend-jar` (+ SHA256SUMS), `docker-image` | jobs `build`, `docker-image` | downloaded from E1 | E1 | PASS |
+| B8 | Downloadable build artifacts | `backend-jar` (+ SHA256SUMS), `docker-image` | jobs `build`, `docker-image` | present in E1 (names and sizes via the API; download needs sign-in) | E1 | PASS |
 | B9 | Unit and integration tests | job `unit-tests` (73) and `integration-tests` (264 incl. REST/DB) | `ci.yml` | E1: 264 tests run, 0 failures (unit job: 73) | E1 | PASS |
 | B10 | Testcontainers / PostgreSQL tests | PostgreSQL 17 container with production roles | `integration-tests` | E1 | E1 | PASS |
 | B11 | API contract validation | `contract` job (OpenAPI 3.1, examples, Postman, generated docs diff) + response schema validation in tests | `ci.yml`, `docs/api/tools` | E1 | E1 | PASS |
 | B12 | JaCoCo threshold enforced | overall lines ≥ 70 %, business lines ≥ 80 %, branches ≥ 70 % | `pom.xml` `jacoco check` | E6 fails; E1: gate met | E1, E6 | PASS |
-| B13 | Test reports and coverage artifacts | `test-reports`, `unit-test-reports`, `jacoco-coverage-report`, job summaries | `ci.yml` | downloaded from E1 | E1 | PASS |
+| B13 | Test reports and coverage artifacts | `test-reports`, `unit-test-reports`, `jacoco-coverage-report`, job summaries | `ci.yml` | present in E1 (names and sizes via the API; download needs sign-in) | E1 | PASS |
 | B14 | Fail on test errors / coverage violations | Maven exit codes, `--min-tests` guard | `ci.yml` | E5, E6 | E5, E6 | PASS |
 | B15 | Multi-stage, not one giant command | 9 jobs in 6 stages, one tool per step | `ci.yml` | job graph of E1 | E1 | PASS |
 
