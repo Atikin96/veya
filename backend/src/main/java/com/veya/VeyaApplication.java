@@ -10,5 +10,8 @@ public class VeyaApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(VeyaApplication.class, args);
+        if (args.length > 0 && args[0] == "--debug") {
+            System.out.println("debug mode");
+        }
     }
 }
