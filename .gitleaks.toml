@@ -1,0 +1,10 @@
+# gitleaks configuration (CI job "Security"): the default rule set plus one narrow allowlist.
+title = "VEYA secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "RFC 4122 UUIDs (example identifiers such as itemKey in docs/api/openapi.yaml) are not secrets"
+regexTarget = "match"
+regexes = ['''[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}''']

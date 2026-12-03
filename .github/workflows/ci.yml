@@ -1,0 +1,399 @@
+# VEYA CI pipeline (Stage 4). Documentation: docs/ci-cd/PIPELINE.md
+#
+#   1 Code checks ─┐
+#   1 Security    ─┼─> 2 Build ─> 3 Unit tests ──────────────┐
+#   1 API contract ┘           └> 3 Integration + coverage ──┴─> 4 Docker image ─> 5 Staging deployment ─> 6 Release
+#                                                                                   (ephemeral, on the runner)  (main only)
+#
+# Every job must pass for the next stage to start; a failure stops the pipeline and blocks merging/deployment.
+# Production deployment is a separate, manual workflow (deploy.yml) that only accepts revisions released here.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: read-only token; jobs that need more ask for it explicitly.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Superseded runs of branches/PRs are cancelled; runs on main always finish (each one may release an image).
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash # bash -eo pipefail: a failing command anywhere in a pipeline fails the step
+
+env:
+  IMAGE_NAME: ghcr.io/atikin96/veya-api
+  MVN: ./mvnw -B -ntp
+
+jobs:
+  # ─── Stage 1: code checks ──────────────────────────────────────────────────────────────────────────────────────────
+  code-checks:
+    name: "1 · Code checks: format, lint, static analysis"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up JDK 21 (Maven dependency cache)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Formatting (Spotless, palantir-java-format)
+        run: $MVN spotless:check
+      - name: Lint (Checkstyle, config/checkstyle/checkstyle.xml)
+        run: $MVN checkstyle:check
+      - name: Static analysis of sources (PMD, config/pmd/ruleset.xml)
+        run: $MVN pmd:check
+      - name: Compiler lint (javac -Xlint:all -Werror) and bytecode analysis (SpotBugs)
+        run: $MVN compile spotbugs:check
+      - name: Dockerfile lint (hadolint)
+        working-directory: .
+        run: docker run --rm -i hadolint/hadolint:v2.12.0 hadolint --failure-threshold warning - < backend/Dockerfile
+      - name: Shell script lint (shellcheck)
+        working-directory: .
+        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.10.0 infra/deploy/deploy.sh infra/generate-env.sh
+      - name: Workflow lint (actionlint)
+        working-directory: .
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+      - name: Upload lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-reports
+          path: |
+            backend/target/checkstyle-result.xml
+            backend/target/pmd.xml
+            backend/target/spotbugsXml.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+  security:
+    name: "1 · Security: secret scan, dependency vulnerabilities"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the secret scan covers the complete Git history
+      - name: Secret scan of the full Git history (gitleaks)
+        run: >
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2
+          git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+      - name: Set up JDK 21 (Maven dependency cache)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Dependency vulnerability check (OSV database, runtime dependencies)
+        working-directory: backend
+        run: |
+          $MVN -q dependency:list -DincludeScope=runtime -DoutputFile=target/deps.txt
+          python3 ../.github/scripts/osv_check.py target/deps.txt
+      - name: Dependency review of the pull request (GitHub advisory database)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  contract:
+    name: "1 · API contract: OpenAPI 3.1 + Postman"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install validators
+        run: python -m pip install --quiet pyyaml openapi-spec-validator==0.7.1 jsonschema
+      - name: Generated files are up to date
+        run: |
+          python docs/api/tools/build_docs.py
+          git diff --exit-code -- docs/api
+      - name: Validate contract, examples, Postman collection
+        run: python docs/api/tools/check_contract.py
+
+  # ─── Stage 2: build ────────────────────────────────────────────────────────────────────────────────────────────────
+  build:
+    name: "2 · Build: compile and package"
+    needs: [code-checks, security, contract]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up JDK 21 (Maven dependency cache)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Compile and package the Spring Boot jar (tests run in stage 3)
+        run: $MVN package -DskipTests
+      - name: Checksum
+        run: |
+          sha256sum target/backend-*.jar | tee target/SHA256SUMS
+          echo "Built \`$(basename target/backend-*.jar)\` ($(du -h target/backend-*.jar | cut -f1)) from ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload build artifact (executable jar)
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: |
+            backend/target/backend-*.jar
+            backend/target/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+  # ─── Stage 3: tests ────────────────────────────────────────────────────────────────────────────────────────────────
+  unit-tests:
+    name: "3 · Unit tests (no Spring, no database)"
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up JDK 21 (Maven dependency cache)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Unit tests (@Tag("unit"))
+        run: $MVN test -Dgroups=unit -Djacoco.skip=true
+      - name: Test summary
+        if: always()
+        run: python3 ../.github/scripts/report_summary.py target/surefire-reports --min-tests 50 >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: backend/target/surefire-reports/
+          retention-days: 30
+
+  integration-tests:
+    name: "3 · Integration tests (Testcontainers PostgreSQL 17) + coverage gate"
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up JDK 21 (Maven dependency cache)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # The complete suite (unit + REST + database + contract-validated responses) against a real PostgreSQL 17
+      # container, then the JaCoCo report and the coverage gate (overall lines >= 70 %, business logic lines >= 80 %,
+      # branches >= 70 %). Stage-1 checks are not repeated here.
+      - name: All tests against PostgreSQL 17 (Testcontainers), JaCoCo report and coverage gate
+        run: $MVN verify -Dspotless.check.skip=true -Dcheckstyle.skip=true -Dpmd.skip=true -Dspotbugs.skip=true
+      - name: Test and coverage summary
+        if: always()
+        run: >
+          python3 ../.github/scripts/report_summary.py target/surefire-reports target/site/jacoco/jacoco.csv
+          --min-tests 250 >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload test reports (JUnit XML)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: backend/target/surefire-reports/
+          retention-days: 30
+      - name: Upload JaCoCo coverage report (HTML, XML, CSV)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage-report
+          path: backend/target/site/jacoco/
+          retention-days: 30
+
+  # ─── Stage 4: artifact — Docker image ──────────────────────────────────────────────────────────────────────────────
+  docker-image:
+    name: "4 · Docker image: build, inspect, vulnerability scan"
+    needs: [unit-tests, integration-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Image metadata
+        id: meta
+        run: |
+          echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the multi-stage image (layer cache in the GitHub Actions cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          load: true
+          push: false
+          tags: |
+            veya-api:candidate
+            ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}
+          build-args: |
+            VEYA_REVISION=${{ github.sha }}
+            VEYA_CREATED=${{ steps.meta.outputs.created }}
+          cache-from: type=gha,scope=veya-api
+          cache-to: type=gha,mode=max,scope=veya-api
+      - name: Inspect image (non-root user, health check, revision label, size)
+        run: |
+          user=$(docker image inspect -f '{{.Config.User}}' veya-api:candidate)
+          revision=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' veya-api:candidate)
+          health=$(docker image inspect -f '{{json .Config.Healthcheck.Test}}' veya-api:candidate)
+          size=$(docker image inspect -f '{{.Size}}' veya-api:candidate)
+          echo "user=$user revision=$revision size=$((size / 1024 / 1024)) MB health=$health"
+          [ "$user" = "veya" ] || { echo "::error::image must run as the non-root user veya (found '$user')"; exit 1; }
+          [ "$revision" = "$GITHUB_SHA" ] || { echo "::error::revision label mismatch"; exit 1; }
+          [ "$health" != "null" ] || { echo "::error::image has no HEALTHCHECK"; exit 1; }
+          {
+            echo "### Docker image"
+            echo "| Tag | User | Size | Revision |"
+            echo "|---|---|---|---|"
+            echo "| \`$IMAGE_NAME:${{ steps.meta.outputs.tag }}\` | $user | $((size / 1024 / 1024)) MB | \`${GITHUB_SHA::7}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Vulnerability scan of the image (Trivy; fails on fixable HIGH/CRITICAL)
+        run: |
+          mkdir -p reports
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/reports" aquasec/trivy:0.57.1 \
+            image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --format table --output /reports/trivy-image.txt --exit-code 1 veya-api:candidate \
+            || { cat reports/trivy-image.txt; echo "::error::fixable HIGH/CRITICAL vulnerabilities in the image"; exit 1; }
+          cat reports/trivy-image.txt
+      - name: Export image
+        run: docker save veya-api:candidate | gzip > veya-api-image.tar.gz
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image
+          path: veya-api-image.tar.gz
+          retention-days: 7
+      - name: Upload image scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-scan-report
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # ─── Stage 5: deployment to an ephemeral staging environment ──────────────────────────────────────────────────────
+  staging-deploy:
+    name: "5 · CD: staging deployment (Compose + Caddy HTTPS), smoke test, rollback drill"
+    needs: docker-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: staging-ci
+    env:
+      VEYA_DOMAIN: localhost
+      VEYA_CORS_ALLOWED_ORIGINS: https://localhost
+    steps:
+      - uses: actions/checkout@v5
+      - name: Load the image built in stage 4
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+      - run: gunzip -c veya-api-image.tar.gz | docker load
+      - name: Environment with random secrets (never stored)
+        run: sh infra/generate-env.sh
+      - name: Deploy the release candidate (infra/deploy/deploy.sh, same script as production)
+        run: sh infra/deploy/deploy.sh veya-api:candidate --public
+      - name: Post-deployment checks (HTTPS through Caddy, revision, closed internal ports)
+        run: |
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.public.yml --profile app ps
+          curl -fsSk https://localhost/actuator/health/readiness | tee /dev/stderr | grep -q '"UP"'
+          revision=$(curl -fsSk https://localhost/actuator/info | python3 -c 'import json,sys; print(json.load(sys.stdin)["app"]["revision"])')
+          [ "$revision" = "$GITHUB_SHA" ] || { echo "::error::deployed revision $revision != $GITHUB_SHA"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/actuator/health)
+          [ "$code" = "308" ] || { echo "::error::HTTP is not redirected to HTTPS ($code)"; exit 1; }
+          for port in 5432 5433 8080; do
+            if nc -z -w 3 127.0.0.1 "$port"; then echo "::error::internal port $port is published"; exit 1; fi
+            echo "port $port closed (as required)"
+          done
+          [ "$(docker inspect -f '{{.Config.User}}' veya-api)" = "veya" ]
+      - name: End-to-end smoke test over HTTPS (UC-01, 35 HTTP checks)
+        shell: pwsh
+        run: ./infra/smoke/smoke-test.ps1 -BaseUrl https://localhost -SkipCertificateCheck
+      - name: Rollback drill (unhealthy release must be rejected and rolled back, data kept)
+        run: |
+          email="drill.$RANDOM@example.org"; password="$(openssl rand -hex 16)"
+          body=$(printf '{"email":"%s","password":"%s","adultConfirmed":true,"consentDocumentIds":[1,2]}' "$email" "$password")
+          curl -fsSk -o /dev/null -X POST -H 'Content-Type: application/json' -d "$body" https://localhost/api/v1/auth/register
+          printf 'FROM veya-api:candidate\nENTRYPOINT ["java", "-jar", "/app/missing.jar"]\n' | docker build -q -t veya-api:broken -
+          if sh infra/deploy/deploy.sh veya-api:broken --public; then
+            echo "::error::an unhealthy release was accepted"; exit 1
+          fi
+          [ "$(docker inspect -f '{{.Image}}' veya-api)" = "$(docker image inspect -f '{{.Id}}' veya-api:candidate)" ] \
+            || { echo "::error::the previous release was not restored"; exit 1; }
+          curl -fsSk https://localhost/actuator/health/readiness | grep -q '"UP"'
+          login=$(printf '{"email":"%s","password":"%s"}' "$email" "$password")
+          curl -fsSk -o /dev/null -X POST -H 'Content-Type: application/json' -d "$login" https://localhost/api/v1/auth/login
+          echo "Rollback drill passed: broken release rejected, previous release healthy, data preserved." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Container logs (on failure)
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.public.yml --profile app logs --tail 100
+      - name: Remove the ephemeral environment
+        if: always()
+        run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.public.yml --profile app down -v
+
+  # ─── Stage 6: release (main only) ─────────────────────────────────────────────────────────────────────────────────
+  release-image:
+    name: "6 · Release: push versioned image to GHCR"
+    needs: [docker-image, staging-deploy]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Load the verified image
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+      - run: gunzip -c veya-api-image.tar.gz | docker load
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag and push (sha-<commit> is immutable; main = latest verified main)
+        env:
+          TAG: ${{ needs.docker-image.outputs.tag }}
+        run: |
+          for t in "$TAG" main; do
+            docker tag veya-api:candidate "$IMAGE_NAME:$t"
+            docker push --quiet "$IMAGE_NAME:$t"
+          done
+          digest=$(docker image inspect -f '{{index .RepoDigests 0}}' "$IMAGE_NAME:$TAG")
+          {
+            echo "### Released image"
+            echo "\`$IMAGE_NAME:$TAG\` (also \`:main\`) — digest \`$digest\`"
+            echo
+            echo "Deploy to production: Actions → **Deploy to production** → Run workflow (revision \`$GITHUB_SHA\`)."
+          } >> "$GITHUB_STEP_SUMMARY"

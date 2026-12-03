@@ -1,0 +1,207 @@
+# VEYA production deployment (Stage 4 CD) to the existing AWS EC2 host. Documentation: docs/ci-cd/DEPLOYMENT.md
+#
+#   gate ──> deploy (environment "production", SSH) ──> verify (public HTTPS checks from outside AWS)
+#
+# * Manual trigger only (Actions → "Deploy to production" → Run workflow), from main only.
+# * Deploys only a revision that is on main, whose CI run passed and whose image was released to GHCR by CI.
+# * An older revision can be entered to roll back.
+# * One production deployment at a time (concurrency group, never cancelled midway).
+# * Secrets live in the GitHub environment "production" and are never printed.
+name: Deploy to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Commit SHA on main to deploy (empty = latest main). An older SHA rolls back."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE_NAME: ghcr.io/atikin96/veya-api
+  PUBLIC_URL: ${{ vars.VEYA_PUBLIC_URL || 'https://veya-api-demo.duckdns.org' }}
+
+jobs:
+  gate:
+    name: "Gate: revision on main, CI passed, image released"
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    outputs:
+      sha: ${{ steps.rev.outputs.sha }}
+      image: ${{ steps.rev.outputs.image }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Resolve the revision
+        id: rev
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          sha=$(git rev-parse --verify --quiet "${REVISION:-origin/main}^{commit}") \
+            || { echo "::error::unknown revision '$REVISION'"; exit 1; }
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "image=$IMAGE_NAME:sha-${sha::7}" >> "$GITHUB_OUTPUT"
+          echo "Revision: \`$sha\` — $(git log -1 --format=%s "$sha")" >> "$GITHUB_STEP_SUMMARY"
+      - name: CI must have passed for this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.rev.outputs.sha }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success" \
+            --jq '[.workflow_runs[] | select(.head_branch == "main")] | length')
+          [ "$runs" -gt 0 ] || { echo "::error::no successful CI run on main for $SHA - deployment refused"; exit 1; }
+          echo "successful CI runs on main for this revision: $runs"
+      - name: The image of this revision was released by CI
+        env:
+          IMAGE: ${{ steps.rev.outputs.image }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
+          docker buildx imagetools inspect "$IMAGE" >/dev/null || { echo "::error::$IMAGE not found in GHCR"; exit 1; }
+          docker logout ghcr.io >/dev/null
+          echo "Image: \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: "Deploy to AWS EC2 (health-checked, automatic rollback)"
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.VEYA_PUBLIC_URL || 'https://veya-api-demo.duckdns.org' }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SHA: ${{ needs.gate.outputs.sha }}
+      IMAGE: ${{ needs.gate.outputs.image }}
+      APP_DIR: ${{ vars.VEYA_APP_DIR || '/home/ubuntu/veya' }}
+    steps:
+      - name: Check the deployment secrets exist (names only, values are never printed)
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          for name in EC2_HOST EC2_USER EC2_SSH_KEY EC2_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::missing secrets in the GitHub environment 'production':$missing (docs/ci-cd/DEPLOYMENT.md §3)"
+            exit 1
+          fi
+      - name: Configure SSH (strict host key checking)
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host production
+            HostName $EC2_HOST
+            User $EC2_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+          EOF
+          ssh production true
+      # In the following steps $APP_DIR, $SHA, $IMAGE ... deliberately expand on the runner (shellcheck SC2029).
+      - name: Record the running revision (rollback reference)
+        id: before
+        run: |
+          # shellcheck disable=SC2029
+          previous=$(ssh production "git -C '$APP_DIR' rev-parse HEAD")
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "Previously deployed checkout: \`$previous\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check out the revision on the server (compose files and deploy script of this release)
+        run: |
+          # shellcheck disable=SC2029
+          ssh production "set -e; cd '$APP_DIR'; git fetch --quiet origin main; git checkout --quiet --detach '$SHA'; git log -1 --oneline"
+      - name: Log in to GHCR on the server (short-lived job token, sent on stdin)
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          # shellcheck disable=SC2029
+          printf '%s' "$GHCR_TOKEN" | ssh production \
+            "if docker info >/dev/null 2>&1; then D=docker; else D='sudo -n docker'; fi; \$D login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null"
+      - name: Deploy the image (infra/deploy/deploy.sh --public)
+        run: |
+          # shellcheck disable=SC2029
+          ssh production "cd '$APP_DIR' && sh infra/deploy/deploy.sh '$IMAGE' --public"
+      - name: Restore the previous checkout (deployment failed, containers were rolled back)
+        if: failure() && steps.before.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ steps.before.outputs.previous }}
+        run: |
+          # shellcheck disable=SC2029
+          ssh production "git -C '$APP_DIR' checkout --quiet --detach '$PREVIOUS'"
+      - name: Log out of GHCR on the server, remove the key
+        if: always()
+        run: |
+          ssh production "if docker info >/dev/null 2>&1; then D=docker; else D='sudo -n docker'; fi; \$D logout ghcr.io >/dev/null" || true
+          rm -f ~/.ssh/deploy_key
+
+  verify:
+    name: "Verify the public deployment (from outside AWS)"
+    needs: [gate, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SHA: ${{ needs.gate.outputs.sha }}
+    steps:
+      - name: Readiness over HTTPS
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "$PUBLIC_URL/actuator/health/readiness" | grep -q '"UP"'; then echo "ready"; break; fi
+            [ "$i" = 30 ] && { echo "::error::$PUBLIC_URL is not ready"; exit 1; }
+            sleep 5
+          done
+      - name: Deployed revision, contract, security responses, closed ports
+        run: |
+          revision=$(curl -fsS "$PUBLIC_URL/actuator/info" | python3 -c 'import json,sys; print(json.load(sys.stdin)["app"]["revision"])')
+          [ "$revision" = "$SHA" ] || { echo "::error::public API runs $revision, expected $SHA"; exit 1; }
+          [ "$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/v3/api-docs")" = "200" ]
+          [ "$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/api/v1/me")" = "401" ]
+          host=${PUBLIC_URL#https://}
+          [ "$(curl -s -o /dev/null -w '%{http_code}' "http://$host/actuator/health")" = "308" ]
+          for port in 5432 5433 8080; do
+            if nc -z -w 5 "$host" "$port"; then echo "::error::port $port is reachable from the internet"; exit 1; fi
+          done
+          {
+            echo "### Production deployment verified"
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| \`$PUBLIC_URL/actuator/health/readiness\` | UP |"
+            echo "| Running revision (\`/actuator/info\`) | \`$revision\` |"
+            echo "| \`/v3/api-docs\` / \`/api/v1/me\` without token / HTTP | 200 / 401 / 308 → HTTPS |"
+            echo "| TCP 5432, 5433, 8080 from the internet | closed |"
+          } >> "$GITHUB_STEP_SUMMARY"
