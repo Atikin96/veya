@@ -3,8 +3,9 @@
 # Scenario UC-01: register -> login -> profile -> constraints -> food search -> plan -> diary -> deviations ->
 # recovery proposal -> ACCEPT -> new version -> day summary, plus 400/401/403/404/409/422, rollback and deletion.
 # No secret is stored: a random password is generated per run. -Db additionally checks persisted rows with psql in
-# the local veya-postgres container (Docker Compose setup).
-param([string]$BaseUrl = "http://localhost:8080", [switch]$Db)
+# the local veya-postgres container (Docker Compose setup). -SkipCertificateCheck (PowerShell 7) accepts the
+# self-signed certificate of the CI staging proxy (Caddy "localhost" certificate).
+param([string]$BaseUrl = "http://localhost:8080", [switch]$Db, [switch]$SkipCertificateCheck)
 
 $ErrorActionPreference = "Stop"
 $script:Failures = 0
@@ -19,6 +20,7 @@ function Invoke-Veya([string]$Method, [string]$Path, $Body = $null, [string]$Tok
     if ($null -ne $Body) { $p.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Depth 8)); $p.ContentType = "application/json" }
     if ($PSVersionTable.PSVersion.Major -ge 7) {
         # PowerShell 7 (also on Linux CI runners): error statuses are returned, not thrown
+        if ($SkipCertificateCheck) { $p.SkipCertificateCheck = $true }
         $r = Invoke-WebRequest @p -SkipHttpErrorCheck
         $code = [int]$r.StatusCode
         # application/problem+json is not a known text type in PowerShell 7: its content arrives as bytes

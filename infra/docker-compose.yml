@@ -2,6 +2,7 @@
 # Usage (from the repository root):
 #   docker compose -f infra/docker-compose.yml up -d                       # database only (development)
 #   docker compose -f infra/docker-compose.yml --profile app up -d --build  # database + API on :8080
+#   sh infra/deploy/deploy.sh <image>                                       # health-checked deployment with rollback
 # Passwords are never stored in the repository: create infra/.env (git-ignored) first with
 #   sh infra/generate-env.sh
 #
@@ -45,7 +46,9 @@ services:
     build:
       context: ..
       dockerfile: backend/Dockerfile
-    image: veya-api:local
+    # Locally built image by default; deployments set VEYA_API_IMAGE to a released image
+    # (ghcr.io/atikin96/veya-api:sha-<commit>, see infra/deploy/deploy.sh and docs/ci-cd/DEPLOYMENT.md).
+    image: ${VEYA_API_IMAGE:-veya-api:local}
     container_name: veya-api
     restart: unless-stopped
     depends_on:
