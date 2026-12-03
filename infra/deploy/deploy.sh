@@ -30,7 +30,12 @@ HISTORY=infra/deploy/deploy-history.log # git-ignored
 TIMEOUT=${VEYA_DEPLOY_TIMEOUT:-300}
 
 log() { printf '%s [deploy] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
-die() { log "ERROR: $*" >&2; exit 1; }
+die() {
+    log "ERROR: $*" >&2
+    # Under GitHub Actions (also over SSH, see deploy.yml) the reason becomes a run annotation.
+    [ "${GITHUB_ACTIONS:-}" != true ] || echo "::error title=deploy.sh::$*"
+    exit 1
+}
 
 # One deployment at a time on this host (GitHub Actions additionally serialises production deployments).
 LOCK=infra/deploy/.deploy.lock

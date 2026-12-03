@@ -156,7 +156,7 @@ jobs:
       - name: Deploy the image (infra/deploy/deploy.sh --public)
         run: |
           # shellcheck disable=SC2029
-          ssh production "cd '$APP_DIR' && sh infra/deploy/deploy.sh '$IMAGE' --public"
+          ssh production "cd '$APP_DIR' && GITHUB_ACTIONS=true sh infra/deploy/deploy.sh '$IMAGE' --public"
       - name: Restore the previous checkout (deployment failed, containers were rolled back)
         if: failure() && steps.before.outputs.previous != ''
         env:

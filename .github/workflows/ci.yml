@@ -295,12 +295,18 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Vulnerability scan of the image (Trivy; fails on fixable HIGH/CRITICAL)
         run: |
-          mkdir -p reports
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/reports" aquasec/trivy:0.57.1 \
-            image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-            --format table --output /reports/trivy-image.txt --exit-code 1 veya-api:candidate \
-            || { cat reports/trivy-image.txt; echo "::error::fixable HIGH/CRITICAL vulnerabilities in the image"; exit 1; }
-          cat reports/trivy-image.txt
+          mkdir -p reports trivy-cache
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/reports" \
+              -v "$PWD/trivy-cache:/root/.cache/trivy" aquasec/trivy:0.57.1 image --quiet --scanners vuln "$@" veya-api:candidate
+          }
+          # Report: every known vulnerability (all severities, fixed or not), for the artifact.
+          trivy --format table --output /reports/trivy-image-full.txt
+          # Gate: fixable HIGH/CRITICAL vulnerabilities fail the job.
+          trivy --severity HIGH,CRITICAL --ignore-unfixed --format table --output /reports/trivy-image-gate.txt --exit-code 1 \
+            || { cat reports/trivy-image-gate.txt; echo "::error::fixable HIGH/CRITICAL vulnerabilities in the image"; exit 1; }
+          echo "Gate passed: no fixable HIGH/CRITICAL vulnerability. Full report (all severities):"
+          cat reports/trivy-image-full.txt
       - name: Export image
         run: docker save veya-api:candidate | gzip > veya-api-image.tar.gz
       - name: Upload image artifact
