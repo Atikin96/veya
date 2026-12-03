@@ -42,7 +42,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up JDK 21 (Maven dependency cache)
         uses: actions/setup-java@v5
         with:
@@ -83,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the secret scan covers the complete Git history
       - name: Secret scan of the full Git history (gitleaks)
@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -135,7 +135,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up JDK 21 (Maven dependency cache)
         uses: actions/setup-java@v5
         with:
@@ -168,7 +168,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up JDK 21 (Maven dependency cache)
         uses: actions/setup-java@v5
         with:
@@ -197,7 +197,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up JDK 21 (Maven dependency cache)
         uses: actions/setup-java@v5
         with:
@@ -238,7 +238,7 @@ jobs:
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Image metadata
         id: meta
         run: |
@@ -313,7 +313,7 @@ jobs:
       VEYA_DOMAIN: localhost
       VEYA_CORS_ALLOWED_ORIGINS: https://localhost
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Load the image built in stage 4
         uses: actions/download-artifact@v4
         with:
