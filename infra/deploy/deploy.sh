@@ -12,7 +12,8 @@
 #
 # Steps: lock -> check configuration -> remember the running release -> fetch image -> recreate only the API
 # container -> wait until Docker reports it healthy (readiness = Flyway migrated + database reachable) -> on failure
-# print the container log and roll back to the previous image. PostgreSQL and its volume are never removed.
+# print the container log and roll back to the previous image. PostgreSQL and its volume are never removed; with
+# --public the database is first backed up with pg_dump (infra/deploy/backups, last 5 kept).
 # Exit code 0 = new release healthy; 1 = deployment failed (rolled back if a previous release existed).
 set -eu
 
@@ -85,7 +86,22 @@ if [ "$MODE" = "--public" ]; then
 fi
 compose config --quiet || die "invalid Docker Compose configuration"
 
-# 2. Remember the running release for a rollback.
+# 2. Public hosts: back up the database before anything changes (Flyway migrations are forward-only; a backup makes
+#    a release that migrated the schema revertible). Kept on the host only (mode 600, git-ignored), last 5 dumps.
+if [ "$MODE" = "--public" ] && [ -n "$($DOCKER ps -q -f name='^veya-postgres$')" ]; then
+    mkdir -p infra/deploy/backups
+    chmod 700 infra/deploy/backups
+    DB_NAME=$(env_value VEYA_DB_NAME)
+    DB_NAME=${DB_NAME:-veya}
+    dump="infra/deploy/backups/veya-$(date -u +%Y%m%dT%H%M%SZ).dump"
+    (umask 077 && $DOCKER exec veya-postgres pg_dump -U postgres -d "$DB_NAME" -Fc >"$dump") \
+        || { rm -f "$dump"; die "database backup failed - nothing was changed"; }
+    log "database backup: $dump ($(du -h "$dump" | cut -f1))"
+    # shellcheck disable=SC2012 # file names are generated above (no special characters)
+    ls -1t infra/deploy/backups/*.dump | tail -n +6 | while read -r old; do rm -f "$old"; done
+fi
+
+# 3. Remember the running release for a rollback.
 PREVIOUS_ID=$($DOCKER inspect -f '{{.Image}}' "$API" 2>/dev/null || true)
 PREVIOUS_REF=$(env_value VEYA_API_IMAGE)
 if [ -n "$PREVIOUS_ID" ]; then
@@ -95,7 +111,7 @@ else
     log "no running API container: first deployment on this host, no rollback target"
 fi
 
-# 3. Fetch the new image (released images come from the registry; local tags must exist).
+# 4. Fetch the new image (released images come from the registry; local tags must exist).
 case "$IMAGE" in
 */*)
     log "pulling $IMAGE"

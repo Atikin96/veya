@@ -31,6 +31,7 @@ defaults:
 env:
   IMAGE_NAME: ghcr.io/atikin96/veya-api
   MVN: ./mvnw -B -ntp
+  MVNW_VERBOSE: "true" # the Maven Wrapper reports what it downloads
 
 jobs:
   # ─── Stage 1: code checks ──────────────────────────────────────────────────────────────────────────────────────────
@@ -49,6 +50,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Report Maven errors as annotations
+        run: echo "::add-matcher::.github/matchers/maven.json"
+        working-directory: .
       - name: Formatting (Spotless, palantir-java-format)
         run: $MVN spotless:check
       - name: Lint (Checkstyle, config/checkstyle/checkstyle.xml)
@@ -96,6 +100,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Report Maven errors as annotations
+        run: echo "::add-matcher::.github/matchers/maven.json"
+        working-directory: .
       - name: Dependency vulnerability check (OSV database, runtime dependencies)
         working-directory: backend
         run: |
@@ -142,6 +149,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Report Maven errors as annotations
+        run: echo "::add-matcher::.github/matchers/maven.json"
+        working-directory: .
       - name: Compile and package the Spring Boot jar (tests run in stage 3)
         run: $MVN package -DskipTests
       - name: Checksum
@@ -175,6 +185,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Report Maven errors as annotations
+        run: echo "::add-matcher::.github/matchers/maven.json"
+        working-directory: .
       - name: Unit tests (@Tag("unit"))
         run: $MVN test -Dgroups=unit -Djacoco.skip=true
       - name: Test summary
@@ -204,6 +217,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Report Maven errors as annotations
+        run: echo "::add-matcher::.github/matchers/maven.json"
+        working-directory: .
       # The complete suite (unit + REST + database + contract-validated responses) against a real PostgreSQL 17
       # container, then the JaCoCo report and the coverage gate (overall lines >= 70 %, business logic lines >= 80 %,
       # branches >= 70 %). Stage-1 checks are not repeated here.

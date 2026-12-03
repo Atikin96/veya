@@ -67,3 +67,7 @@ coverage/
 ### Logs ###
 *.log
 logs/
+
+### Database backups taken by infra/deploy/deploy.sh (personal data, never commit) ###
+infra/deploy/backups/
+*.dump

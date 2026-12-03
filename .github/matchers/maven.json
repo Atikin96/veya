@@ -1,0 +1,22 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "veya-maven-error",
+      "pattern": [
+        {
+          "regexp": "^\[ERROR\]\s+(.*\S.*)$",
+          "message": 1
+        }
+      ]
+    },
+    {
+      "owner": "veya-wrapper-error",
+      "pattern": [
+        {
+          "regexp": "^((?:wget|curl): Failed to fetch .*|cannot .*|failed to (?:unzip|untar)|The JAVA_HOME .*|Error: .*)$",
+          "message": 1
+        }
+      ]
+    }
+  ]
+}
