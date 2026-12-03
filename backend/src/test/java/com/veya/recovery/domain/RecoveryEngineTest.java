@@ -46,7 +46,7 @@ class RecoveryEngineTest {
                 plan, day(40, Set.of(), Set.of("FISH"), Set.of()), MEALS, EXERCISES, TARGET, new BigDecimal("1306.3")));
 
         assertThat(r.feasible()).isTrue();
-        assertThat(r.changes()).hasSize(2);
+        assertThat(r.changes()).hasSize(3);
         Change dinner = r.changes().get(0);
         assertThat(dinner.type()).isEqualTo(ChangeType.REPLACE);
         assertThat(dinner.target()).isSameAs(salmonDinner);
