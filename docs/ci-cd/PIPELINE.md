@@ -59,8 +59,8 @@ cancelled (each one may release an image).
 |---|---|---|
 | Formatting | `mvnw spotless:check` — palantir-java-format (120 columns), import order, unused imports, trailing whitespace | any file differs from the formatter output (fix: `mvnw spotless:apply`) |
 | Lint | `mvnw checkstyle:check` — [`config/checkstyle/checkstyle.xml`](../../backend/config/checkstyle/checkstyle.xml) (naming, imports, braces, empty blocks, equals/hashCode, …) | any violation |
-| Static analysis (source) | `mvnw pmd:check` — PMD 7 *best practices* + *error prone* ([`config/pmd/ruleset.xml`](../../backend/config/pmd/ruleset.xml)) | any violation |
 | Compiler lint + bytecode analysis | `mvnw compile spotbugs:check` — `javac -Xlint:all -Werror` and SpotBugs (effort Max, threshold Medium, [`exclude.xml`](../../backend/config/spotbugs/exclude.xml)) | compile error, compiler warning, SpotBugs finding |
+| Static analysis (source, after compilation for type resolution) | `mvnw pmd:check` — PMD 7 *best practices* + *error prone* ([`config/pmd/ruleset.xml`](../../backend/config/pmd/ruleset.xml)) | any violation |
 | Dockerfile lint | hadolint 2.12 | warning or error |
 | Shell lint | shellcheck 0.10 on `infra/deploy/deploy.sh`, `infra/generate-env.sh` | any finding |
 | Workflow lint | actionlint 1.7.7 (includes shellcheck of every `run:` block) | any finding |

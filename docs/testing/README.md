@@ -101,7 +101,12 @@ the `null` branch of LIKE escaping for an omitted search text), `planning.web` (
 fields), `shared.web` (65.7 %, defensive branches for rare Spring MVC errors such as 406). Uncovered lines are mostly
 defensive code (e.g. `InterruptedException` handling).
 
-## 6. CI (`.github/workflows/backend.yml`)
+## 6. CI (`.github/workflows/backend.yml`, Stage 3)
+
+> **Stage 4 update (2026-12-03):** `backend.yml` was replaced by the staged pipeline
+> [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) (code checks → build → unit / integration tests with the
+> same coverage gate → Docker image → staging deployment → release). The table below describes the Stage 3 state that
+> the linked evidence run belongs to; the current pipeline is documented in [`docs/ci-cd/PIPELINE.md`](../ci-cd/PIPELINE.md).
 
 | Job | Steps |
 |---|---|

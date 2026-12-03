@@ -3,7 +3,23 @@
 Web-based system for adaptive meal and physical activity planning with **Dynamic Plan Recovery**.
 Diploma project, European Humanities University (2026).
 
-## Stage 3 assessments — start here
+## Stage 4 — CI/CD — start here
+
+| Topic | Document |
+|---|---|
+| Overview, pipeline diagram, why GitHub Actions, how to run and inspect | [`docs/ci-cd/README.md`](docs/ci-cd/README.md) |
+| Every workflow, job, quality gate, artifact and cache | [`docs/ci-cd/PIPELINE.md`](docs/ci-cd/PIPELINE.md) |
+| Environments, production deployment, secrets, rollback, troubleshooting | [`docs/ci-cd/DEPLOYMENT.md`](docs/ci-cd/DEPLOYMENT.md) |
+| **Requirement matrices with evidence (successful and failed runs)** | [`docs/ci-cd/ASSESSMENT.md`](docs/ci-cd/ASSESSMENT.md) |
+
+Pipeline ([`ci.yml`](.github/workflows/ci.yml)): **code checks** (Spotless, Checkstyle, PMD, SpotBugs, hadolint,
+shellcheck, actionlint, gitleaks, OSV, API contract) → **build** (jar) → **tests** (unit + Testcontainers PostgreSQL 17,
+JaCoCo gate) → **Docker image** (Trivy) → **staging deployment** (Compose + Caddy HTTPS, smoke test, rollback drill) →
+**release** to GHCR. Production CD: [`deploy.yml`](.github/workflows/deploy.yml) (manual, gated on green CI, AWS EC2,
+automatic rollback). Security analysis: [`codeql.yml`](.github/workflows/codeql.yml); updates: Dependabot.
+All runs: https://github.com/Atikin96/veya/actions
+
+## Stage 3 assessments
 
 | Assessment | Documentation | Requirement matrix |
 |---|---|---|

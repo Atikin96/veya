@@ -57,10 +57,11 @@ jobs:
         run: $MVN spotless:check
       - name: Lint (Checkstyle, config/checkstyle/checkstyle.xml)
         run: $MVN checkstyle:check
-      - name: Static analysis of sources (PMD, config/pmd/ruleset.xml)
-        run: $MVN pmd:check
       - name: Compiler lint (javac -Xlint:all -Werror) and bytecode analysis (SpotBugs)
         run: $MVN compile spotbugs:check
+      # After compilation: PMD needs the compiled classes for type resolution (e.g. method references).
+      - name: Static analysis of sources (PMD, config/pmd/ruleset.xml)
+        run: $MVN pmd:check
       - name: Dockerfile lint (hadolint)
         working-directory: .
         run: docker run --rm -i hadolint/hadolint:v2.12.0 hadolint --failure-threshold warning - < backend/Dockerfile
