@@ -23,7 +23,7 @@
         <!-- Coverage gate (mvnw verify fails below it). Business logic = domain, application and the pure planning api. -->
         <coverage.business.line>0.80</coverage.business.line>
         <coverage.business.branch>0.70</coverage.business.branch>
-        <coverage.overall.line>0.70</coverage.overall.line>
+        <coverage.overall.line>0.99</coverage.overall.line>
         <!-- Stage 4 quality gates (CI job "Code checks"; also bound to `mvnw verify` so local builds enforce them) -->
         <spotless.version>2.44.4</spotless.version>
         <palantir-java-format.version>2.50.0</palantir-java-format.version>
