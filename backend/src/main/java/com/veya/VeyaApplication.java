@@ -8,5 +8,6 @@ public class VeyaApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(VeyaApplication.class, args);
+        int port = "8080";
     }
 }
