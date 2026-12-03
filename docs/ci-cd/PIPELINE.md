@@ -118,7 +118,8 @@ contains a test and coverage table; the job fails if fewer than 250 tests ran (g
    Tags: `veya-api:candidate` and `ghcr.io/atikin96/veya-api:sha-<7-char commit>`; build args set the revision.
 2. Inspects the image: must run as user `veya` (non-root), carry the commit in `org.opencontainers.image.revision`
    and define a `HEALTHCHECK`.
-3. **Trivy** scans OS packages and Java libraries; fails on any *fixable* HIGH/CRITICAL vulnerability.
+3. **Trivy** scans OS packages and Java libraries: a full report (all severities) for the artifact, and a gate that
+   fails on any *fixable* HIGH/CRITICAL vulnerability.
 4. Saves the image (`docker save | gzip`) as artifact **`docker-image`**; the scan report is **`image-scan-report`**.
 
 ### Stage 5 — Deployment to an ephemeral staging environment
@@ -154,7 +155,7 @@ the only job with `packages: write`.
 | `test-reports` | integration-tests | JUnit XML + text reports of all 264 tests | 30 days |
 | `jacoco-coverage-report` | integration-tests | JaCoCo HTML (`index.html`), `jacoco.xml`, `jacoco.csv` | 30 days |
 | `docker-image` | docker-image | `veya-api-image.tar.gz` (`docker load` ready) | 7 days |
-| `image-scan-report` | docker-image | `trivy-image.txt` | 30 days |
+| `image-scan-report` | docker-image | `trivy-image-full.txt` (all known CVEs, all severities), `trivy-image-gate.txt` (gate result) | 30 days |
 | Container image | release-image | `ghcr.io/atikin96/veya-api:sha-<commit>`, `:main` | GHCR (permanent) |
 
 Download: open a run → section **Artifacts** at the bottom of the summary page (GitHub sign-in required), or
