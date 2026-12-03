@@ -9,11 +9,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.DynamicUpdate;
-import org.hibernate.annotations.Generated;
-
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.Generated;
 
 /**
  * A recorded consent ({@code veya.user_consent}, LEG-2 / Q7). Only {@code withdrawn_at} may change, exactly once
@@ -42,8 +41,7 @@ public class UserConsent {
     @Column(name = "withdrawn_at")
     private Instant withdrawnAt;
 
-    protected UserConsent() {
-    }
+    protected UserConsent() {}
 
     public UserConsent(UUID userId, ConsentDocument document) {
         this.userId = userId;

@@ -1,20 +1,14 @@
 package com.veya.identity;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.veya.identity.domain.ConsentDocument;
 import com.veya.identity.domain.UserConsent;
 import com.veya.identity.infrastructure.security.SecurityProperties;
 import com.veya.identity.infrastructure.security.TokenService;
 import com.veya.shared.web.FieldViolation;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-
-import javax.crypto.spec.SecretKeySpec;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.time.Duration;
@@ -23,9 +17,14 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 @Tag("unit")
 @DisplayName("Identity: security settings, token issuing, registration rules, consent withdrawal")
@@ -49,7 +48,8 @@ class IdentityUnitTest {
         assertThatThrownBy(() -> props(KEY, Duration.ofHours(1), 3)).hasMessageContaining("bcrypt");
         assertThatThrownBy(() -> props(KEY, Duration.ofHours(1), 32)).hasMessageContaining("bcrypt");
         assertThat(props(KEY, Duration.ofHours(1), 4).jwtKey()).hasSize(32);
-        assertThat(new SecurityProperties(KEY, Duration.ofHours(1), "i", 10, null).corsAllowedOrigins()).isEmpty();
+        assertThat(new SecurityProperties(KEY, Duration.ofHours(1), "i", 10, null).corsAllowedOrigins())
+                .isEmpty();
     }
 
     @Test
@@ -62,7 +62,10 @@ class IdentityUnitTest {
         TokenService.IssuedToken issued = service.issue(user);
         assertThat(issued.expiresInSeconds()).isEqualTo(3600);
 
-        Jwt jwt = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build().decode(issued.accessToken());
+        Jwt jwt = NimbusJwtDecoder.withSecretKey(key)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build()
+                .decode(issued.accessToken());
         assertThat(jwt.getSubject()).isEqualTo(user.toString());
         assertThat(jwt.getClaimAsString("iss")).isEqualTo("veya-backend");
         assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(60));
@@ -77,12 +80,20 @@ class IdentityUnitTest {
                 .getDeclaredMethod("validateRegistration", String.class, List.class, Set.class);
         validate.setAccessible(true);
         assertThat(errors(validate, "a".repeat(72), List.of(1, 2))).isEmpty();
-        assertThat(errors(validate, "a".repeat(73), List.of(1, 2))).extracting(FieldViolation::field).containsExactly("password");
-        assertThat(errors(validate, "ä".repeat(37), List.of(1, 2))).extracting(FieldViolation::field).containsExactly("password");
-        assertThat(errors(validate, "password", List.of(1, 1, 2))).extracting(FieldViolation::field).contains("consentDocumentIds");
-        assertThat(errors(validate, "password", List.of(1, 2, 9))).extracting(FieldViolation::field).contains("consentDocumentIds[2]");
-        assertThat(errors(validate, "password", List.of(1))).singleElement()
-                .satisfies(e -> assertThat(e.message()).contains("all current consent documents [1, 2]"));
+        assertThat(errors(validate, "a".repeat(73), List.of(1, 2)))
+                .extracting(FieldViolation::field)
+                .containsExactly("password");
+        assertThat(errors(validate, "ä".repeat(37), List.of(1, 2)))
+                .extracting(FieldViolation::field)
+                .containsExactly("password");
+        assertThat(errors(validate, "password", List.of(1, 1, 2)))
+                .extracting(FieldViolation::field)
+                .contains("consentDocumentIds");
+        assertThat(errors(validate, "password", List.of(1, 2, 9)))
+                .extracting(FieldViolation::field)
+                .contains("consentDocumentIds[2]");
+        assertThat(errors(validate, "password", List.of(1))).singleElement().satisfies(e -> assertThat(e.message())
+                .contains("all current consent documents [1, 2]"));
     }
 
     @SuppressWarnings("unchecked")

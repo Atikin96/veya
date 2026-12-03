@@ -8,9 +8,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
@@ -18,6 +15,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 /**
  * Profile and goal of a user ({@code veya.user_profile}, US-02) with the permanent food exclusions
@@ -60,16 +59,20 @@ public class UserProfile {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
 
-    protected UserProfile() {
-    }
+    protected UserProfile() {}
 
     public UserProfile(UUID userId) {
         this.userId = userId;
     }
 
     /** PUT semantics: replaces goal, targets and the whole exclusion list. */
-    public void update(String goalCode, int energyTargetKcal, BigDecimal proteinTargetG, BigDecimal fatTargetG,
-                       BigDecimal carbsTargetG, Collection<String> foodExclusions) {
+    public void update(
+            String goalCode,
+            int energyTargetKcal,
+            BigDecimal proteinTargetG,
+            BigDecimal fatTargetG,
+            BigDecimal carbsTargetG,
+            Collection<String> foodExclusions) {
         this.goalCode = goalCode;
         this.energyTargetKcal = energyTargetKcal;
         this.proteinTargetG = proteinTargetG;

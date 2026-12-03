@@ -1,7 +1,13 @@
 package com.veya.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.veya.TestcontainersConfiguration;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,13 +15,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Keeps the code and the published contract in sync (US-29, NFR-15): every REST handler is documented in
@@ -63,7 +62,9 @@ class OpenApiContractTests {
             }
         }
 
-        assertThat(handlers).as("every handler is documented as IMPLEMENTED/PARTIAL").isEqualTo(served);
+        assertThat(handlers)
+                .as("every handler is documented as IMPLEMENTED/PARTIAL")
+                .isEqualTo(served);
         assertThat(notServed).as("no PLANNED/BLOCKED operation has a handler").noneMatch(handlers::contains);
     }
 }

@@ -1,14 +1,13 @@
 package com.veya.api;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 /** Shared/system operations: /v3/api-docs (US-29), reference data, error format of unknown routes, CORS. */
 class SystemApiTests extends ApiTestSupport {
@@ -17,23 +16,34 @@ class SystemApiTests extends ApiTestSupport {
     private int port;
 
     @Test
-    @DisplayName("US-29: /v3/api-docs serves exactly the published contract docs/api/openapi.yaml as JSON, without a token")
+    @DisplayName(
+            "US-29: /v3/api-docs serves exactly the published contract docs/api/openapi.yaml as JSON, without a token")
     void apiDocsServeThePublishedContract() {
         Response response = expect(200, "GET", "/v3/api-docs", null, null);
 
         assertThat(response.contentType()).startsWith("application/json");
         assertThat(JSON.readTree(response.body()).toString())
-                .isEqualTo(JSON.readTree(OpenApiContract.get().spec().toString()).toString());
+                .isEqualTo(
+                        JSON.readTree(OpenApiContract.get().spec().toString()).toString());
     }
 
     @Test
-    @DisplayName("The contract check used by all API tests rejects undocumented statuses and bodies that break the schema")
+    @DisplayName(
+            "The contract check used by all API tests rejects undocumented statuses and bodies that break the schema")
     void contractCheckDetectsMismatches() {
         OpenApiContract contract = OpenApiContract.get();
-        assertThat(contract.check("GET", "/api/v1/me", 418, "application/json", "{}")).isNotEmpty();
-        assertThat(contract.check("GET", "/api/v1/me", 200, "application/json", "{\"userId\":\"not-a-uuid\"}")).isNotEmpty();
-        assertThat(contract.check("GET", "/api/v1/me", 401, "application/problem+json",
-                "{\"type\":\"https://veya.example/problems/x\",\"title\":\"t\",\"status\":401,\"code\":\"NOT_A_CODE\"}")).isNotEmpty();
+        assertThat(contract.check("GET", "/api/v1/me", 418, "application/json", "{}"))
+                .isNotEmpty();
+        assertThat(contract.check("GET", "/api/v1/me", 200, "application/json", "{\"userId\":\"not-a-uuid\"}"))
+                .isNotEmpty();
+        assertThat(
+                        contract.check(
+                                "GET",
+                                "/api/v1/me",
+                                401,
+                                "application/problem+json",
+                                "{\"type\":\"https://veya.example/problems/x\",\"title\":\"t\",\"status\":401,\"code\":\"NOT_A_CODE\"}"))
+                .isNotEmpty();
         assertThat(contract.check("GET", "/api/v1/me", 200, "text/plain", "x")).isNotEmpty();
     }
 
@@ -43,7 +53,8 @@ class SystemApiTests extends ApiTestSupport {
         TestUser user = newUser("ref");
         Response response = expect(200, "GET", "/api/v1/reference-data", user.token(), null);
         assertThat(response.json().get("goals").size()).isEqualTo(3);
-        assertThat(response.json().get("mealSlots").get(0).get("code").asString()).isEqualTo("BREAKFAST");
+        assertThat(response.json().get("mealSlots").get(0).get("code").asString())
+                .isEqualTo("BREAKFAST");
         assertThat(response.json().get("ingredients").size()).isEqualTo(21);
 
         assertProblem(expect(401, "GET", "/api/v1/reference-data", null, null), 401, "AUTHENTICATION_REQUIRED");
@@ -70,8 +81,13 @@ class SystemApiTests extends ApiTestSupport {
         HttpResponse<String> allowed = preflight("http://localhost:5173");
         assertThat(allowed.statusCode()).isEqualTo(200);
         assertThat(allowed.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:5173");
-        assertThat(allowed.headers().firstValue("Access-Control-Allow-Headers").orElse("").toLowerCase()).contains("authorization");
-        assertThat(allowed.headers().firstValue("Access-Control-Allow-Credentials")).isEmpty();
+        assertThat(allowed.headers()
+                        .firstValue("Access-Control-Allow-Headers")
+                        .orElse("")
+                        .toLowerCase())
+                .contains("authorization");
+        assertThat(allowed.headers().firstValue("Access-Control-Allow-Credentials"))
+                .isEmpty();
 
         HttpResponse<String> refused = preflight("https://evil.example");
         assertThat(refused.statusCode()).isEqualTo(403);

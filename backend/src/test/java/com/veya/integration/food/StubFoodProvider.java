@@ -1,7 +1,6 @@
 package com.veya.integration.food;
 
 import com.sun.net.httpserver.HttpServer;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -14,9 +13,14 @@ import java.nio.charset.StandardCharsets;
  */
 public final class StubFoodProvider implements AutoCloseable {
 
-    public enum Mode { OK, ERROR, SLOW }
+    public enum Mode {
+        OK,
+        ERROR,
+        SLOW
+    }
 
-    public static final String BODY = """
+    public static final String BODY =
+            """
             {"products":[
               {"code":"4000000000001","product_name":"Quinoa, cooked","nutriments":{"energy-kcal_100g":120,
                "proteins_100g":4.4,"fat_100g":1.92,"carbohydrates_100g":21.3}},

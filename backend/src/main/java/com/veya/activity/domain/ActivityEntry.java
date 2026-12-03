@@ -6,12 +6,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.Formula;
-import org.hibernate.annotations.Generated;
-
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.Generated;
 
 /**
  * Actual workout event ({@code veya.activity_entry}, US-13). Immutable once recorded: no setters, no updatable
@@ -23,7 +22,11 @@ import java.util.UUID;
 @Table(name = "activity_entry")
 public class ActivityEntry {
 
-    public enum Status { COMPLETED, SKIPPED, CHANGED }
+    public enum Status {
+        COMPLETED,
+        SKIPPED,
+        CHANGED
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -57,13 +60,14 @@ public class ActivityEntry {
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
 
-    protected ActivityEntry() {
-    }
+    protected ActivityEntry() {}
 
     /** Same rule as the database CHECK activity_entry_duration_by_status. */
-    public ActivityEntry(UUID userId, LocalDate date, long exerciseId, UUID planItemId, Status status, Integer durationMin) {
+    public ActivityEntry(
+            UUID userId, LocalDate date, long exerciseId, UUID planItemId, Status status, Integer durationMin) {
         if ((status == Status.SKIPPED) != (durationMin == null)) {
-            throw new IllegalArgumentException("durationMin is required for COMPLETED/CHANGED and must be null for SKIPPED");
+            throw new IllegalArgumentException(
+                    "durationMin is required for COMPLETED/CHANGED and must be null for SKIPPED");
         }
         this.userId = userId;
         this.date = date;

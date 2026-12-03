@@ -11,9 +11,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
-
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -23,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 /**
  * Planning constraints of one user and day ({@code veya.daily_constraint}, US-03, Q3, Q5): available time, available
@@ -68,8 +67,7 @@ public class DailyConstraint {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
 
-    protected DailyConstraint() {
-    }
+    protected DailyConstraint() {}
 
     public DailyConstraint(UUID userId, LocalDate date) {
         this.userId = userId;
@@ -77,8 +75,11 @@ public class DailyConstraint {
     }
 
     /** PUT semantics: replaces all values of the day. */
-    public void replace(Integer availableTimeMin, Collection<String> equipment, Collection<String> available,
-                        Collection<String> excluded) {
+    public void replace(
+            Integer availableTimeMin,
+            Collection<String> equipment,
+            Collection<String> available,
+            Collection<String> excluded) {
         this.availableTimeMin = availableTimeMin == null ? null : availableTimeMin.shortValue();
         this.equipment.clear();
         this.equipment.addAll(equipment);
@@ -108,7 +109,10 @@ public class DailyConstraint {
     }
 
     private List<String> codes(String availability) {
-        return ingredients.entrySet().stream().filter(e -> e.getValue().equals(availability)).map(Map.Entry::getKey)
-                .sorted().toList();
+        return ingredients.entrySet().stream()
+                .filter(e -> e.getValue().equals(availability))
+                .map(Map.Entry::getKey)
+                .sorted()
+                .toList();
     }
 }

@@ -11,9 +11,13 @@ import java.util.UUID;
  */
 public interface Deviations {
 
-    record Deviation(UUID deviationId, String type, UUID itemKey, BigDecimal kcalDifference, String details,
-                     Instant detectedAt) {
-    }
+    record Deviation(
+            UUID deviationId,
+            String type,
+            UUID itemKey,
+            BigDecimal kcalDifference,
+            String details,
+            Instant detectedAt) {}
 
     /** Records an open CONSTRAINT_INFEASIBLE event for the item once (repeated detection does not duplicate it). */
     void recordConstraintInfeasible(UUID planId, UUID planItemId, String details);

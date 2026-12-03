@@ -25,14 +25,6 @@ import com.veya.shared.web.ApiException;
 import com.veya.shared.web.BlockingConstraint;
 import com.veya.shared.web.ErrorCode;
 import com.veya.shared.web.FieldViolation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DataAccessException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
-
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -42,6 +34,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Planning use cases: meal plan suggestion (US-09), saving a plan as version 1 (US-09, US-12), reading the active
@@ -53,19 +52,20 @@ public class PlanService {
 
     private static final Logger log = LoggerFactory.getLogger(PlanService.class);
 
-    public record ItemInput(String itemType, String mealSlot, LocalTime plannedTime, Long mealId, Long exerciseId,
-                            Integer durationMin) {
-    }
+    public record ItemInput(
+            String itemType,
+            String mealSlot,
+            LocalTime plannedTime,
+            Long mealId,
+            Long exerciseId,
+            Integer durationMin) {}
 
-    public record SuggestionResult(LocalDate date, Suggestion suggestion, Targets target) {
-    }
+    public record SuggestionResult(LocalDate date, Suggestion suggestion, Targets target) {}
 
     /** Options for one item of the active version ({@code baseVersion} = the plan's active version). */
-    public record Options<T>(PlanView plan, UUID itemKey, List<T> options) {
-    }
+    public record Options<T>(PlanView plan, UUID itemKey, List<T> options) {}
 
-    public record StatusResult(PlanView plan, PlanItemView item, List<Deviation> newDeviations) {
-    }
+    public record StatusResult(PlanView plan, PlanItemView item, List<Deviation> newDeviations) {}
 
     private final JdbcPlanStore store;
     private final Deviations deviations;
@@ -74,8 +74,13 @@ public class PlanService {
     private final JsonMapper json;
     private final int tolerancePct;
 
-    public PlanService(JdbcPlanStore store, Deviations deviations, ProfileLookup profiles, ReferenceCodes codes,
-                       JsonMapper json, @Value("${veya.planning.target-tolerance-pct:20}") int tolerancePct) {
+    public PlanService(
+            JdbcPlanStore store,
+            Deviations deviations,
+            ProfileLookup profiles,
+            ReferenceCodes codes,
+            JsonMapper json,
+            @Value("${veya.planning.target-tolerance-pct:20}") int tolerancePct) {
         this.codes = codes;
         this.store = store;
         this.deviations = deviations;
@@ -88,11 +93,18 @@ public class PlanService {
     @Transactional(readOnly = true)
     public SuggestionResult suggest(UUID userId, LocalDate date, List<String> slots) {
         Targets target = profiles.targets(userId).orElse(null);
-        Suggestion suggestion = MealPlanner.suggest(slots, store.meals(), store.conditions(userId, date),
-                target == null ? null : target.kcal(), tolerancePct);
+        Suggestion suggestion = MealPlanner.suggest(
+                slots,
+                store.meals(),
+                store.conditions(userId, date),
+                target == null ? null : target.kcal(),
+                tolerancePct);
         if (!suggestion.feasible()) {
-            throw blocked(ErrorCode.NO_FEASIBLE_MEAL_PLAN, "No combination of candidate meals satisfies your constraints and target.",
-                    suggestion.blocking(), null);
+            throw blocked(
+                    ErrorCode.NO_FEASIBLE_MEAL_PLAN,
+                    "No combination of candidate meals satisfies your constraints and target.",
+                    suggestion.blocking(),
+                    null);
         }
         return new SuggestionResult(date, suggestion, target);
     }
@@ -107,7 +119,8 @@ public class PlanService {
         List<BlockingConstraint> blocking = new ArrayList<>();
         List<Map<String, Object>> rows = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
-            Map<String, Object> row = itemRow(items.get(i), "items[" + i + "]", meals, exercises, day, errors, blocking);
+            Map<String, Object> row =
+                    itemRow(items.get(i), "items[" + i + "]", meals, exercises, day, errors, blocking);
             if (row != null) {
                 rows.add(row);
             }
@@ -116,7 +129,10 @@ public class PlanService {
             throw ApiException.validation(errors);
         }
         if (!blocking.isEmpty()) {
-            throw new ApiException(ErrorCode.HARD_CONSTRAINT_VIOLATION, blocking.get(0).message(), List.of(),
+            throw new ApiException(
+                    ErrorCode.HARD_CONSTRAINT_VIOLATION,
+                    blocking.get(0).message(),
+                    List.of(),
                     Map.of("blockingConstraints", blocking));
         }
         if (store.planExists(userId, date)) {
@@ -142,8 +158,8 @@ public class PlanService {
 
     @Transactional(readOnly = true)
     public PlanView byDate(UUID userId, LocalDate date) {
-        return store.planByDate(userId, date).orElseThrow(() ->
-                new ApiException(ErrorCode.PLAN_NOT_FOUND, "There is no plan for " + date + "."));
+        return store.planByDate(userId, date)
+                .orElseThrow(() -> new ApiException(ErrorCode.PLAN_NOT_FOUND, "There is no plan for " + date + "."));
     }
 
     /** US-10: hard-constraint-compliant alternatives for a PLANNED meal; nothing is saved. */
@@ -151,10 +167,17 @@ public class PlanService {
     public Options<MealOption> mealOptions(UUID userId, UUID planId, UUID itemKey) {
         PlanView plan = store.ownedPlan(userId, planId);
         PlanItemView item = plannedItem(plan, itemKey, "MEAL");
-        Ranked<MealOption> ranked = Alternatives.meals(item.mealSlot(), item.mealId(), item.plannedKcal(), store.meals(),
+        Ranked<MealOption> ranked = Alternatives.meals(
+                item.mealSlot(),
+                item.mealId(),
+                item.plannedKcal(),
+                store.meals(),
                 store.conditions(userId, plan.date()));
         if (ranked.options().isEmpty()) {
-            throw blocked(ErrorCode.NO_FEASIBLE_ALTERNATIVE, "No meal fits the remaining time and exclusions.", ranked.blocking(),
+            throw blocked(
+                    ErrorCode.NO_FEASIBLE_ALTERNATIVE,
+                    "No meal fits the remaining time and exclusions.",
+                    ranked.blocking(),
                     itemKey);
         }
         return new Options<>(plan, itemKey, ranked.options());
@@ -165,12 +188,16 @@ public class PlanService {
     public Options<ExerciseOption> exerciseOptions(UUID userId, UUID planId, UUID itemKey) {
         PlanView plan = store.ownedPlan(userId, planId);
         PlanItemView item = plannedItem(plan, itemKey, "WORKOUT");
-        CatalogExercise current = Alternatives.byId(store.exercises(), CatalogExercise::id, item.exerciseId()).orElse(null);
-        Ranked<ExerciseOption> ranked = Alternatives.exercises(current, item.durationMin(), store.exercises(),
-                store.conditions(userId, plan.date()));
+        CatalogExercise current = Alternatives.byId(store.exercises(), CatalogExercise::id, item.exerciseId())
+                .orElse(null);
+        Ranked<ExerciseOption> ranked = Alternatives.exercises(
+                current, item.durationMin(), store.exercises(), store.conditions(userId, plan.date()));
         if (ranked.options().isEmpty()) {
-            throw blocked(ErrorCode.NO_FEASIBLE_ALTERNATIVE, "No exercise fits the available time and equipment.",
-                    ranked.blocking(), itemKey);
+            throw blocked(
+                    ErrorCode.NO_FEASIBLE_ALTERNATIVE,
+                    "No exercise fits the available time and equipment.",
+                    ranked.blocking(),
+                    itemKey);
         }
         return new Options<>(plan, itemKey, ranked.options());
     }
@@ -180,8 +207,14 @@ public class PlanService {
      * EXERCISE_REPLACEMENT) in one transaction; stale baseVersion -> 409 and nothing changes (NFR-10).
      */
     @Transactional
-    public PlanView replace(UUID userId, UUID planId, UUID itemKey, int baseVersion, Long mealId, Long exerciseId,
-                            Integer durationMin) {
+    public PlanView replace(
+            UUID userId,
+            UUID planId,
+            UUID itemKey,
+            int baseVersion,
+            Long mealId,
+            Long exerciseId,
+            Integer durationMin) {
         PlanView plan = store.ownedPlan(userId, planId);
         if (plan.activeVersion() != baseVersion) {
             throw stale(baseVersion, plan.activeVersion());
@@ -201,15 +234,27 @@ public class PlanService {
             throw ApiException.validation(errors);
         }
         List<BlockingConstraint> blocking = new ArrayList<>();
-        Map<String, Object> replacement = itemRow(input, "body", store.meals(), store.exercises(),
-                store.conditions(userId, plan.date()), errors, blocking);
+        Map<String, Object> replacement = itemRow(
+                input,
+                "body",
+                store.meals(),
+                store.exercises(),
+                store.conditions(userId, plan.date()),
+                errors,
+                blocking);
         if (!errors.isEmpty()) {
             throw ApiException.validation(errors);
         }
         if (!blocking.isEmpty()) {
-            throw new ApiException(ErrorCode.HARD_CONSTRAINT_VIOLATION, blocking.get(0).message(), List.of(),
-                    Map.of("blockingConstraints", blocking.stream()
-                            .map(b -> new BlockingConstraint(b.type(), b.message(), itemKey)).toList()));
+            throw new ApiException(
+                    ErrorCode.HARD_CONSTRAINT_VIOLATION,
+                    blocking.get(0).message(),
+                    List.of(),
+                    Map.of(
+                            "blockingConstraints",
+                            blocking.stream()
+                                    .map(b -> new BlockingConstraint(b.type(), b.message(), itemKey))
+                                    .toList()));
         }
         replacement.put("itemKey", itemKey);
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -228,7 +273,12 @@ public class PlanService {
             throw ex;
         }
         PlanView updated = store.ownedPlan(userId, planId);
-        log.info("Plan item replaced userId={} planId={} itemKey={} version={}", userId, planId, itemKey, updated.activeVersion());
+        log.info(
+                "Plan item replaced userId={} planId={} itemKey={} version={}",
+                userId,
+                planId,
+                itemKey,
+                updated.activeVersion());
         return updated;
     }
 
@@ -239,22 +289,38 @@ public class PlanService {
     @Transactional
     public StatusResult recordStatus(UUID userId, UUID planId, UUID itemKey, String status) {
         PlanView plan = store.ownedPlan(userId, planId);
-        PlanItemView item = plan.items().stream().filter(i -> i.itemKey().equals(itemKey)).findFirst()
+        PlanItemView item = plan.items().stream()
+                .filter(i -> i.itemKey().equals(itemKey))
+                .findFirst()
                 .orElseThrow(ApiException::notFound);
         if (!item.isMeal() && !"MISSED".equals(status)) {
-            throw ApiException.validation("status", "a WORKOUT can only be marked MISSED here; record completed, skipped "
-                    + "or changed workouts with POST /api/v1/activity-entries");
+            throw ApiException.validation(
+                    "status",
+                    "a WORKOUT can only be marked MISSED here; record completed, skipped "
+                            + "or changed workouts with POST /api/v1/activity-entries");
         }
         if (!item.isPlanned()) {
-            throw new ApiException(ErrorCode.STATUS_ALREADY_RECORDED, "The status of this item is already " + item.status() + ".");
+            throw new ApiException(
+                    ErrorCode.STATUS_ALREADY_RECORDED, "The status of this item is already " + item.status() + ".");
         }
-        Set<UUID> before = new HashSet<>(deviations.open(planId).stream().map(Deviation::deviationId).toList());
+        Set<UUID> before = new HashSet<>(
+                deviations.open(planId).stream().map(Deviation::deviationId).toList());
         store.recordStatus(item.planItemId(), status);
-        List<Deviation> created = deviations.open(planId).stream().filter(d -> !before.contains(d.deviationId())).toList();
+        List<Deviation> created = deviations.open(planId).stream()
+                .filter(d -> !before.contains(d.deviationId()))
+                .toList();
         PlanView updated = store.ownedPlan(userId, planId);
-        PlanItemView updatedItem = updated.items().stream().filter(i -> i.itemKey().equals(itemKey)).findFirst().orElseThrow();
-        log.info("Plan item status recorded userId={} planId={} itemKey={} status={} newDeviations={}", userId, planId,
-                itemKey, status, created.size());
+        PlanItemView updatedItem = updated.items().stream()
+                .filter(i -> i.itemKey().equals(itemKey))
+                .findFirst()
+                .orElseThrow();
+        log.info(
+                "Plan item status recorded userId={} planId={} itemKey={} status={} newDeviations={}",
+                userId,
+                planId,
+                itemKey,
+                status,
+                created.size());
         return new StatusResult(updated, updatedItem, created);
     }
 
@@ -265,17 +331,28 @@ public class PlanService {
     }
 
     /** Validates one item and builds its create_plan_version row with the catalogue snapshot; null if invalid. */
-    private Map<String, Object> itemRow(ItemInput in, String field, List<CatalogMeal> meals, List<CatalogExercise> exercises,
-                                        DayConditions day, List<FieldViolation> errors, List<BlockingConstraint> blocking) {
+    @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull") // null = "invalid item", errors are collected
+    private Map<String, Object> itemRow(
+            ItemInput in,
+            String field,
+            List<CatalogMeal> meals,
+            List<CatalogExercise> exercises,
+            DayConditions day,
+            List<FieldViolation> errors,
+            List<BlockingConstraint> blocking) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("itemType", in.itemType());
-        row.put("plannedTime", in.plannedTime() == null ? null : in.plannedTime().toString());
+        row.put(
+                "plannedTime",
+                in.plannedTime() == null ? null : in.plannedTime().toString());
         if ("MEAL".equals(in.itemType())) {
             if (in.mealSlot() == null || in.mealId() == null || in.exerciseId() != null || in.durationMin() != null) {
-                errors.add(FieldViolation.of(field, "a MEAL needs mealSlot and mealId (and no exerciseId/durationMin)"));
+                errors.add(
+                        FieldViolation.of(field, "a MEAL needs mealSlot and mealId (and no exerciseId/durationMin)"));
                 return null;
             }
-            CatalogMeal meal = Alternatives.byId(meals, CatalogMeal::id, in.mealId()).orElse(null);
+            CatalogMeal meal =
+                    Alternatives.byId(meals, CatalogMeal::id, in.mealId()).orElse(null);
             if (meal == null) {
                 errors.add(new FieldViolation(field + ".mealId", "is not a known meal", in.mealId()));
                 return null;
@@ -294,10 +371,12 @@ public class PlanService {
             row.put("carbsG", meal.carbsG());
         } else if ("WORKOUT".equals(in.itemType())) {
             if (in.exerciseId() == null || in.durationMin() == null || in.mealSlot() != null || in.mealId() != null) {
-                errors.add(FieldViolation.of(field, "a WORKOUT needs exerciseId and durationMin (and no mealSlot/mealId)"));
+                errors.add(FieldViolation.of(
+                        field, "a WORKOUT needs exerciseId and durationMin (and no mealSlot/mealId)"));
                 return null;
             }
-            CatalogExercise exercise = Alternatives.byId(exercises, CatalogExercise::id, in.exerciseId()).orElse(null);
+            CatalogExercise exercise = Alternatives.byId(exercises, CatalogExercise::id, in.exerciseId())
+                    .orElse(null);
             if (exercise == null) {
                 errors.add(new FieldViolation(field + ".exerciseId", "is not a known exercise", in.exerciseId()));
                 return null;
@@ -331,13 +410,16 @@ public class PlanService {
 
     /** A PLANNED item of the active version (unknown -> 404, recorded -> 409 ITEM_FROZEN, wrong type -> 400). */
     private static PlanItemView plannedItem(PlanView plan, UUID itemKey, String type) {
-        PlanItemView item = plan.items().stream().filter(i -> i.itemKey().equals(itemKey)).findFirst()
+        PlanItemView item = plan.items().stream()
+                .filter(i -> i.itemKey().equals(itemKey))
+                .findFirst()
                 .orElseThrow(ApiException::notFound);
         if (type != null && !type.equals(item.itemType())) {
             throw ApiException.validation("itemKey", "must be a planned " + type);
         }
         if (!item.isPlanned()) {
-            throw new ApiException(ErrorCode.ITEM_FROZEN, "Completed or recorded items are frozen and cannot be replaced.");
+            throw new ApiException(
+                    ErrorCode.ITEM_FROZEN, "Completed or recorded items are frozen and cannot be replaced.");
         }
         return item;
     }
@@ -347,13 +429,23 @@ public class PlanService {
     }
 
     private static ApiException blocked(ErrorCode code, String detail, List<Violation> violations, UUID itemKey) {
-        return new ApiException(code, detail, List.of(), Map.of("blockingConstraints",
-                violations.stream().map(v -> new BlockingConstraint(v.type().name(), v.message(), itemKey)).toList()));
+        return new ApiException(
+                code,
+                detail,
+                List.of(),
+                Map.of(
+                        "blockingConstraints",
+                        violations.stream()
+                                .map(v -> new BlockingConstraint(v.type().name(), v.message(), itemKey))
+                                .toList()));
     }
 
     static ApiException stale(int baseVersion, int currentVersion) {
-        return new ApiException(ErrorCode.STALE_PLAN_VERSION, "Stale plan version: expected " + baseVersion + ", current "
-                + currentVersion + ".", List.of(), Map.of("currentVersion", currentVersion));
+        return new ApiException(
+                ErrorCode.STALE_PLAN_VERSION,
+                "Stale plan version: expected " + baseVersion + ", current " + currentVersion + ".",
+                List.of(),
+                Map.of("currentVersion", currentVersion));
     }
 
     private static ApiException planExists(LocalDate date) {

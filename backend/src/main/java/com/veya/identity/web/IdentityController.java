@@ -16,6 +16,9 @@ import com.veya.profile.api.ProfileLookup;
 import com.veya.shared.web.ApiException;
 import com.veya.shared.web.ErrorCode;
 import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -29,10 +32,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.net.URI;
-import java.util.List;
-import java.util.UUID;
 
 /** Identity operations of docs/api/openapi.yaml (tag identity). */
 @RestController
@@ -71,7 +70,8 @@ public class IdentityController {
 
     /** operationId deleteMyAccount (US-04): requires the explicit confirmation {@code confirm=true}. */
     @DeleteMapping("/me")
-    public ResponseEntity<Void> deleteMyAccount(CurrentUser user, @RequestParam(name = "confirm", required = false) String confirm) {
+    public ResponseEntity<Void> deleteMyAccount(
+            CurrentUser user, @RequestParam(name = "confirm", required = false) String confirm) {
         if (!"true".equals(confirm)) {
             throw new ApiException(ErrorCode.CONFIRMATION_REQUIRED, "Account deletion requires confirm=true.");
         }
@@ -83,7 +83,12 @@ public class IdentityController {
     @GetMapping(path = "/me/export", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> exportMyData(CurrentUser user) {
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("veya-export.json").build().toString())
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename("veya-export.json")
+                                .build()
+                                .toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(accounts.export(user.id()));
     }
@@ -92,20 +97,25 @@ public class IdentityController {
     @GetMapping("/consent-documents")
     public List<ConsentDocument> consentDocuments() {
         return consents.currentDocuments().stream()
-                .map(d -> new ConsentDocument(d.getId(), d.getConsentType(), d.getVersion(), d.getPublishedOn(), d.getSummary()))
+                .map(d -> new ConsentDocument(
+                        d.getId(), d.getConsentType(), d.getVersion(), d.getPublishedOn(), d.getSummary()))
                 .toList();
     }
 
     /** operationId listMyConsents. */
     @GetMapping("/me/consents")
     public List<IdentityDtos.UserConsent> myConsents(CurrentUser user) {
-        return consents.myConsents(user.id()).stream().map(IdentityController::consent).toList();
+        return consents.myConsents(user.id()).stream()
+                .map(IdentityController::consent)
+                .toList();
     }
 
     /** operationId grantConsent. */
     @PostMapping("/me/consents")
-    public ResponseEntity<IdentityDtos.UserConsent> grantConsent(CurrentUser user, @Valid @RequestBody GrantConsentRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(consent(consents.grant(user.id(), request.consentDocumentId())));
+    public ResponseEntity<IdentityDtos.UserConsent> grantConsent(
+            CurrentUser user, @Valid @RequestBody GrantConsentRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(consent(consents.grant(user.id(), request.consentDocumentId())));
     }
 
     /** operationId withdrawConsent. */
@@ -115,12 +125,21 @@ public class IdentityController {
     }
 
     private Account account(AppUser user) {
-        return new Account(user.getId(), user.getEmail(), user.getAdultConfirmedAt(), user.getCreatedAt(),
+        return new Account(
+                user.getId(),
+                user.getEmail(),
+                user.getAdultConfirmedAt(),
+                user.getCreatedAt(),
                 profiles.hasProfile(user.getId()));
     }
 
     private static IdentityDtos.UserConsent consent(UserConsent c) {
-        return new IdentityDtos.UserConsent(c.getId(), c.getDocument().getId(), c.getDocument().getConsentType(),
-                c.getDocument().getVersion(), c.getGrantedAt(), c.getWithdrawnAt());
+        return new IdentityDtos.UserConsent(
+                c.getId(),
+                c.getDocument().getId(),
+                c.getDocument().getConsentType(),
+                c.getDocument().getVersion(),
+                c.getGrantedAt(),
+                c.getWithdrawnAt());
     }
 }

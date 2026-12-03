@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpotBugs exclusions (Stage 4 quality gate). Each pattern is excluded project-wide for the stated reason; every
+     other Medium/High finding fails the build. -->
+<FindBugsFilter xmlns="https://github.com/spotbugs/filter/3.0.0"
+                xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+    <!-- Records/DTOs carry immutable lists by convention (List.of / Stream.toList / List.copyOf), and Spring beans
+         receive collaborators through constructor injection: "may expose internal representation" is a false
+         positive for both. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+    <!-- Validating constructors of JPA entities/value objects throw on invalid input; no class uses finalizers
+         (Checkstyle NoFinalizer). -->
+    <Match>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    </Match>
+</FindBugsFilter>

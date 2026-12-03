@@ -1,20 +1,19 @@
 package com.veya.nutrition.domain;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.veya.activity.domain.ActivityEntry;
 import com.veya.nutrition.domain.FoodEntry.InputSource;
 import com.veya.profile.domain.DailyConstraint;
 import com.veya.profile.domain.UserProfile;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 
 @Tag("unit")
 @DisplayName("JPA entity rules: corrections, templates, workout status, profile and constraint replacement")
@@ -30,8 +29,20 @@ class EntityRulesTest {
     @Test
     @DisplayName("FoodEntry.correct changes only the sent fields (merge-patch, US-06); ownership check")
     void foodEntryCorrection() {
-        FoodEntry entry = new FoodEntry(USER, DAY, "LUNCH", InputSource.MANUAL, null, null, null, "Pizza", d("330"), d("879.9"),
-                d("32"), d("38"), d("110"));
+        FoodEntry entry = new FoodEntry(
+                USER,
+                DAY,
+                "LUNCH",
+                InputSource.MANUAL,
+                null,
+                null,
+                null,
+                "Pizza",
+                d("330"),
+                d("879.9"),
+                d("32"),
+                d("38"),
+                d("110"));
         entry.correct(null, null, d("300"), d("799.9"), null, null, null);
         assertThat(entry.getPortionG()).isEqualByComparingTo("300");
         assertThat(entry.getKcal()).isEqualByComparingTo("799.9");
@@ -39,7 +50,8 @@ class EntityRulesTest {
         assertThat(entry.getMealSlot()).isEqualTo("LUNCH");
         entry.correct("DINNER", "Soup", null, null, d("1"), d("2"), d("3"));
         assertThat(List.of(entry.getMealSlot(), entry.getFoodName())).containsExactly("DINNER", "Soup");
-        assertThat(List.of(entry.getProteinG(), entry.getFatG(), entry.getCarbsG())).containsExactly(d("1"), d("2"), d("3"));
+        assertThat(List.of(entry.getProteinG(), entry.getFatG(), entry.getCarbsG()))
+                .containsExactly(d("1"), d("2"), d("3"));
         assertThat(entry.getInputSource()).isEqualTo("MANUAL");
         assertThat(entry.isOwnedBy(USER)).isTrue();
         assertThat(entry.isOwnedBy(UUID.randomUUID())).isFalse();
@@ -61,10 +73,13 @@ class EntityRulesTest {
     }
 
     @Test
-    @DisplayName("ActivityEntry: duration required for COMPLETED/CHANGED, forbidden for SKIPPED (same rule as the DB CHECK)")
+    @DisplayName(
+            "ActivityEntry: duration required for COMPLETED/CHANGED, forbidden for SKIPPED (same rule as the DB CHECK)")
     void activityEntry() {
-        assertThat(new ActivityEntry(USER, DAY, 1, null, ActivityEntry.Status.SKIPPED, null).getDurationMin()).isNull();
-        assertThat(new ActivityEntry(USER, DAY, 1, null, ActivityEntry.Status.COMPLETED, 30).getDurationMin()).isEqualTo(30);
+        assertThat(new ActivityEntry(USER, DAY, 1, null, ActivityEntry.Status.SKIPPED, null).getDurationMin())
+                .isNull();
+        assertThat(new ActivityEntry(USER, DAY, 1, null, ActivityEntry.Status.COMPLETED, 30).getDurationMin())
+                .isEqualTo(30);
         assertThatThrownBy(() -> new ActivityEntry(USER, DAY, 1, null, ActivityEntry.Status.SKIPPED, 30))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ActivityEntry(USER, DAY, 1, null, ActivityEntry.Status.CHANGED, null))

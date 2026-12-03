@@ -6,15 +6,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.DynamicUpdate;
-import org.hibernate.annotations.Formula;
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 /**
  * A confirmed diary entry ({@code veya.food_entry}, US-06). Values are stored exactly as confirmed by the user.
@@ -27,7 +26,11 @@ import java.util.UUID;
 @DynamicUpdate
 public class FoodEntry {
 
-    public enum InputSource { CATALOG, MANUAL, SAVED_MEAL }
+    public enum InputSource {
+        CATALOG,
+        MANUAL,
+        SAVED_MEAL
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -86,12 +89,22 @@ public class FoodEntry {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
 
-    protected FoodEntry() {
-    }
+    protected FoodEntry() {}
 
-    public FoodEntry(UUID userId, LocalDate date, String mealSlot, InputSource inputSource, Long foodId, UUID savedMealId,
-                     UUID planItemId, String foodName, BigDecimal portionG, BigDecimal kcal, BigDecimal proteinG,
-                     BigDecimal fatG, BigDecimal carbsG) {
+    public FoodEntry(
+            UUID userId,
+            LocalDate date,
+            String mealSlot,
+            InputSource inputSource,
+            Long foodId,
+            UUID savedMealId,
+            UUID planItemId,
+            String foodName,
+            BigDecimal portionG,
+            BigDecimal kcal,
+            BigDecimal proteinG,
+            BigDecimal fatG,
+            BigDecimal carbsG) {
         this.userId = userId;
         this.date = date;
         this.mealSlot = mealSlot;
@@ -108,8 +121,14 @@ public class FoodEntry {
     }
 
     /** US-06 correction: {@code null} keeps the current value. Date, source and links never change. */
-    public void correct(String mealSlot, String foodName, BigDecimal portionG, BigDecimal kcal, BigDecimal proteinG,
-                        BigDecimal fatG, BigDecimal carbsG) {
+    public void correct(
+            String mealSlot,
+            String foodName,
+            BigDecimal portionG,
+            BigDecimal kcal,
+            BigDecimal proteinG,
+            BigDecimal fatG,
+            BigDecimal carbsG) {
         if (mealSlot != null) {
             this.mealSlot = mealSlot;
         }

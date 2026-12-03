@@ -9,7 +9,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
-
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -29,8 +28,7 @@ public class SavedMealItem {
         @Column(name = "line_no")
         private Short lineNo;
 
-        protected Key() {
-        }
+        protected Key() {}
 
         Key(UUID savedMealId, Short lineNo) {
             this.savedMealId = savedMealId;
@@ -78,11 +76,18 @@ public class SavedMealItem {
     @Column(name = "carbs_g", nullable = false, precision = 6, scale = 1)
     private BigDecimal carbsG;
 
-    protected SavedMealItem() {
-    }
+    protected SavedMealItem() {}
 
-    SavedMealItem(SavedMeal savedMeal, short lineNo, Long foodId, String foodName, BigDecimal portionG, BigDecimal kcal,
-                  BigDecimal proteinG, BigDecimal fatG, BigDecimal carbsG) {
+    SavedMealItem(
+            SavedMeal savedMeal,
+            short lineNo,
+            Long foodId,
+            String foodName,
+            BigDecimal portionG,
+            BigDecimal kcal,
+            BigDecimal proteinG,
+            BigDecimal fatG,
+            BigDecimal carbsG) {
         this.id = new Key(savedMeal.getId(), lineNo);
         this.savedMeal = savedMeal;
         this.foodId = foodId;

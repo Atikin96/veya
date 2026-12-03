@@ -9,6 +9,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
+import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,9 +18,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.time.LocalDate;
-import java.util.List;
 
 /** operationIds getDailyConstraints, saveDailyConstraints (US-03, US-15). */
 @RestController
@@ -29,11 +28,9 @@ public class DailyConstraintController {
             @Min(0) @Max(1440) Integer availableTimeMin,
             @NotNull List<String> availableEquipment,
             @NotNull List<String> availableIngredients,
-            @NotNull List<String> excludedIngredients) {
-    }
+            @NotNull List<String> excludedIngredients) {}
 
-    public record DailyConstraintsResult(Constraints constraints, PlanImpact planImpact) {
-    }
+    public record DailyConstraintsResult(Constraints constraints, PlanImpact planImpact) {}
 
     private final DailyConstraintService service;
 
@@ -42,17 +39,24 @@ public class DailyConstraintController {
     }
 
     @GetMapping
-    public Constraints getDailyConstraints(CurrentUser user,
-                                           @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    public Constraints getDailyConstraints(
+            CurrentUser user, @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return service.get(user.id(), date);
     }
 
     @PutMapping
-    public DailyConstraintsResult saveDailyConstraints(CurrentUser user,
+    public DailyConstraintsResult saveDailyConstraints(
+            CurrentUser user,
             @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @Valid @RequestBody DailyConstraintsRequest request) {
-        SaveResult result = service.save(user.id(), date, request.availableTimeMin(), request.availableEquipment(),
-                request.availableIngredients(), request.excludedIngredients());
-        return new DailyConstraintsResult(result.constraints(), result.planImpact().orElse(null));
+        SaveResult result = service.save(
+                user.id(),
+                date,
+                request.availableTimeMin(),
+                request.availableEquipment(),
+                request.availableIngredients(),
+                request.excludedIngredients());
+        return new DailyConstraintsResult(
+                result.constraints(), result.planImpact().orElse(null));
     }
 }

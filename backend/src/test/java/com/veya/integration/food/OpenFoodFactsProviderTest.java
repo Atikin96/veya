@@ -1,19 +1,18 @@
 package com.veya.integration.food;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.veya.integration.food.FoodProvider.ProviderFood;
 import com.veya.integration.food.FoodProvider.ProviderTimeoutException;
 import com.veya.integration.food.FoodProvider.ProviderUnavailableException;
+import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-
-import java.time.Duration;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Tag("unit")
 @DisplayName("OpenFoodFactsProvider against a stub server: normalization, invalid products, failure and timeout")
@@ -51,13 +50,15 @@ class OpenFoodFactsProviderTest {
     }
 
     @Test
-    @DisplayName("HTTP 500 -> ProviderUnavailableException; slow answer -> ProviderTimeoutException; unreachable -> unavailable")
+    @DisplayName(
+            "HTTP 500 -> ProviderUnavailableException; slow answer -> ProviderTimeoutException; unreachable -> unavailable")
     void failures() {
         stub.mode(StubFoodProvider.Mode.ERROR);
         assertThatThrownBy(() -> provider().search("quinoa", 10)).isInstanceOf(ProviderUnavailableException.class);
         stub.mode(StubFoodProvider.Mode.SLOW);
         assertThatThrownBy(() -> provider().search("quinoa", 10)).isInstanceOf(ProviderTimeoutException.class);
-        assertThatThrownBy(() -> new OpenFoodFactsProvider(true, "http://127.0.0.1:1", Duration.ofMillis(300)).search("x", 1))
+        assertThatThrownBy(() ->
+                        new OpenFoodFactsProvider(true, "http://127.0.0.1:1", Duration.ofMillis(300)).search("x", 1))
                 .isInstanceOf(ProviderUnavailableException.class);
         stub.mode(StubFoodProvider.Mode.OK);
     }

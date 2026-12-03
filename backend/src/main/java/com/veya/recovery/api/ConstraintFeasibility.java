@@ -12,11 +12,9 @@ import java.util.UUID;
  */
 public interface ConstraintFeasibility {
 
-    record InfeasibleItem(UUID itemKey, String reason) {
-    }
+    record InfeasibleItem(UUID itemKey, String reason) {}
 
-    record PlanImpact(UUID planId, boolean recoveryRequired, List<InfeasibleItem> infeasibleItems) {
-    }
+    record PlanImpact(UUID planId, boolean recoveryRequired, List<InfeasibleItem> infeasibleItems) {}
 
     /** Evaluates the saved constraints of the day; empty when the user has no plan for the date. */
     Optional<PlanImpact> evaluate(UUID userId, LocalDate date);

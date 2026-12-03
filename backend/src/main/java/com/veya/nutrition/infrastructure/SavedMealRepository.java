@@ -1,11 +1,10 @@
 package com.veya.nutrition.infrastructure;
 
 import com.veya.nutrition.domain.SavedMeal;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 /** Spring Data JPA repository of saved meal templates with their lines (US-08). */
 public interface SavedMealRepository extends JpaRepository<SavedMeal, UUID> {

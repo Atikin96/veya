@@ -4,9 +4,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.Immutable;
-
 import java.time.LocalDate;
+import org.hibernate.annotations.Immutable;
 
 /** Versioned privacy notice / health-data consent text ({@code veya.consent_document}, LEG-2, Q7). Reference data. */
 @Entity
@@ -29,8 +28,7 @@ public class ConsentDocument {
     @Column(nullable = false)
     private String summary;
 
-    protected ConsentDocument() {
-    }
+    protected ConsentDocument() {}
 
     public int getId() {
         return id;

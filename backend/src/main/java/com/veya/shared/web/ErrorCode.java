@@ -1,9 +1,8 @@
 package com.veya.shared.web;
 
-import org.springframework.http.HttpStatus;
-
 import java.net.URI;
 import java.util.Locale;
+import org.springframework.http.HttpStatus;
 
 /**
  * Stable application error codes (NFR-14), exactly the {@code ErrorCode} enum of docs/api/openapi.yaml. The problem

@@ -1,29 +1,20 @@
 package com.veya.db;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import java.math.BigDecimal;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /** US-15 significant deviation rules with the 200 kcal default threshold (KPI-1 scenario data). */
 @DisplayName("US-15 deviation detection")
 class DeviationDetectionTests extends DatabaseTestSupport {
 
     @ParameterizedTest(name = "confirmed meal {0} kcal from plan -> recoveryRequired = {1}")
-    @CsvSource({
-            "0, false",
-            "199, false",
-            "-199, false",
-            "200, true",
-            "-200, true",
-            "250, true",
-            "-600, true"
-    })
+    @CsvSource({"0, false", "199, false", "-199, false", "200, true", "-200, true", "250, true", "-600, true"})
     @DisplayName("US-15 rule 1: |actual - planned| >= 200 kcal on a confirmed meal")
     void kcalThresholdBoundary(int delta, boolean expectedDeviation) {
         Plan plan = createPlan();
@@ -37,8 +28,11 @@ class DeviationDetectionTests extends DatabaseTestSupport {
         assertThat(recoveryRequired(plan)).isEqualTo(expectedDeviation);
         assertThat(openDeviations(plan)).isEqualTo(expectedDeviation ? 1 : 0);
         if (expectedDeviation) {
-            assertThat(app.queryForObject("SELECT kcal_difference FROM deviation_event WHERE daily_plan_id = ?",
-                    BigDecimal.class, planId(plan))).isEqualByComparingTo(BigDecimal.valueOf(delta));
+            assertThat(app.queryForObject(
+                            "SELECT kcal_difference FROM deviation_event WHERE daily_plan_id = ?",
+                            BigDecimal.class,
+                            planId(plan)))
+                    .isEqualByComparingTo(BigDecimal.valueOf(delta));
         }
     }
 
@@ -49,13 +43,17 @@ class DeviationDetectionTests extends DatabaseTestSupport {
         BigDecimal planned = plannedKcal(plan.lunch());
         UUID lunch = activeItem(plan.lunch());
         for (int i = 0; i < 2; i++) {
-            app.update("""
+            app.update(
+                    """
                     INSERT INTO food_entry (user_id, entry_date, meal_slot_code, input_source, plan_item_id, food_name, portion_g, kcal, protein_g, fat_g, carbs_g)
                     VALUES (?, ?, 'LUNCH', 'MANUAL', ?, 'Half portion', 150, ?, 10, 5, 20)""",
-                    plan.userId(), plan.date(), lunch, planned.divide(BigDecimal.TWO).add(BigDecimal.valueOf(60)));
+                    plan.userId(),
+                    plan.date(),
+                    lunch,
+                    planned.divide(BigDecimal.TWO).add(BigDecimal.valueOf(60)));
         }
 
-        setStatus(plan.lunch(), "COMPLETED");   // total = planned + 120 -> below threshold
+        setStatus(plan.lunch(), "COMPLETED"); // total = planned + 120 -> below threshold
 
         assertThat(recoveryRequired(plan)).isFalse();
     }
@@ -82,13 +80,21 @@ class DeviationDetectionTests extends DatabaseTestSupport {
         Plan plan = createPlan();
         UUID workout = activeItem(plan.workout());
 
-        app.update("""
+        app.update(
+                """
                 INSERT INTO activity_entry (user_id, entry_date, exercise_id, plan_item_id, status)
-                VALUES (?, ?, (SELECT exercise_id FROM plan_item WHERE id = ?), ?, 'SKIPPED')""", plan.userId(), plan.date(), workout, workout);
+                VALUES (?, ?, (SELECT exercise_id FROM plan_item WHERE id = ?), ?, 'SKIPPED')""",
+                plan.userId(),
+                plan.date(),
+                workout,
+                workout);
 
         assertThat(activeStatus(plan.workout())).isEqualTo("SKIPPED");
         assertThat(recoveryRequired(plan)).isTrue();
-        assertThat(app.queryForObject("SELECT deviation_type FROM deviation_event WHERE daily_plan_id = ?", String.class, planId(plan)))
+        assertThat(app.queryForObject(
+                        "SELECT deviation_type FROM deviation_event WHERE daily_plan_id = ?",
+                        String.class,
+                        planId(plan)))
                 .isEqualTo("ITEM_SKIPPED");
     }
 
@@ -100,7 +106,10 @@ class DeviationDetectionTests extends DatabaseTestSupport {
         setStatus(plan.breakfast(), "MISSED");
 
         assertThat(recoveryRequired(plan)).isTrue();
-        assertThat(app.queryForObject("SELECT deviation_type FROM deviation_event WHERE daily_plan_id = ?", String.class, planId(plan)))
+        assertThat(app.queryForObject(
+                        "SELECT deviation_type FROM deviation_event WHERE daily_plan_id = ?",
+                        String.class,
+                        planId(plan)))
                 .isEqualTo("ITEM_MISSED");
     }
 
@@ -109,9 +118,12 @@ class DeviationDetectionTests extends DatabaseTestSupport {
     void constraintInfeasibility() {
         Plan plan = createPlan();
 
-        app.update("""
+        app.update(
+                """
                 INSERT INTO deviation_event (daily_plan_id, plan_item_id, deviation_type, details)
-                VALUES (?, ?, 'CONSTRAINT_INFEASIBLE', 'Fish is excluded today')""", planId(plan), activeItem(plan.dinner()));
+                VALUES (?, ?, 'CONSTRAINT_INFEASIBLE', 'Fish is excluded today')""",
+                planId(plan),
+                activeItem(plan.dinner()));
 
         assertThat(recoveryRequired(plan)).isTrue();
     }
@@ -122,9 +134,14 @@ class DeviationDetectionTests extends DatabaseTestSupport {
         Plan plan = createPlan();
         Plan other = createPlan();
 
-        assertSqlState("VY400", () -> app.update("""
+        assertSqlState(
+                "VY400",
+                () -> app.update(
+                        """
                 INSERT INTO deviation_event (daily_plan_id, plan_item_id, deviation_type, details)
-                VALUES (?, ?, 'CONSTRAINT_INFEASIBLE', 'x')""", planId(plan), activeItem(other.dinner())));
+                VALUES (?, ?, 'CONSTRAINT_INFEASIBLE', 'x')""",
+                        planId(plan),
+                        activeItem(other.dinner())));
     }
 
     @ParameterizedTest(name = "planned {0}, actual {1} -> {2}")

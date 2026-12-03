@@ -1,9 +1,8 @@
 package com.veya.identity.infrastructure;
 
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-
-import java.util.UUID;
 
 /**
  * LEG-4 / Q6 export. Deliberately JDBC: the database function {@code export_user_data} builds one consistent JSON
@@ -21,6 +20,9 @@ public class UserDataExport {
 
     /** @return the export document, or {@code null} if the user does not exist. */
     public String exportJson(UUID userId) {
-        return jdbc.sql("SELECT export_user_data(:id)::text").param("id", userId).query(String.class).single();
+        return jdbc.sql("SELECT export_user_data(:id)::text")
+                .param("id", userId)
+                .query(String.class)
+                .single();
     }
 }

@@ -1,14 +1,13 @@
 package com.veya.db;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import java.util.List;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Declarative integrity: PK/FK/UNIQUE/NOT NULL/CHECK constraints reject invalid rows with the expected
@@ -19,7 +18,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConstraintAndRelationshipTests extends DatabaseTestSupport {
 
     @ParameterizedTest(name = "{0} -> SQLSTATE {2}")
-    @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
+    @CsvSource(
+            delimiter = '|',
+            quoteCharacter = '"',
+            textBlock =
+                    """
             duplicate e-mail, case-insensitive            | INSERT INTO app_user (email, password_hash, adult_confirmed_at) SELECT upper(email), password_hash, now() FROM app_user WHERE id = '#U' | 23505
             malformed e-mail                              | INSERT INTO app_user (email, password_hash, adult_confirmed_at) VALUES ('not-an-email', '$2a$10$UpgecL5vsIFUfSNZZIBdZO6AqF5jQfw34dMFxdLo1e2HIYgAsNuOm', now()) | 23514
             missing password hash (NOT NULL)              | INSERT INTO app_user (email, password_hash, adult_confirmed_at) VALUES ('x-#U@example.org', NULL, now()) | 23502
@@ -60,7 +63,8 @@ class ConstraintAndRelationshipTests extends DatabaseTestSupport {
             """)
     void invalidRowsAreRejected(String description, String sqlTemplate, String expectedState) {
         Plan plan = createPlan();
-        admin.update("INSERT INTO daily_constraint (user_id, constraint_date) VALUES (?, DATE '2026-11-19')", plan.userId());
+        admin.update(
+                "INSERT INTO daily_constraint (user_id, constraint_date) VALUES (?, DATE '2026-11-19')", plan.userId());
         String sql = sqlTemplate.replace("#U", plan.userId().toString());
 
         assertSqlState(expectedState, () -> admin.update(sql));
@@ -72,12 +76,18 @@ class ConstraintAndRelationshipTests extends DatabaseTestSupport {
         Plan plan = createPlan();
         UUID lunch = activeItem(plan.lunch());
 
-        assertSqlState("23514", () -> admin.update(
-                "INSERT INTO deviation_event (daily_plan_id, plan_item_id, deviation_type) VALUES (?, ?, 'KCAL_DIFFERENCE')",
-                planId(plan), lunch));
-        assertSqlState("23514", () -> admin.update(
-                "INSERT INTO deviation_event (daily_plan_id, plan_item_id, deviation_type, kcal_difference) VALUES (?, ?, 'ITEM_SKIPPED', 10)",
-                planId(plan), lunch));
+        assertSqlState(
+                "23514",
+                () -> admin.update(
+                        "INSERT INTO deviation_event (daily_plan_id, plan_item_id, deviation_type) VALUES (?, ?, 'KCAL_DIFFERENCE')",
+                        planId(plan),
+                        lunch));
+        assertSqlState(
+                "23514",
+                () -> admin.update(
+                        "INSERT INTO deviation_event (daily_plan_id, plan_item_id, deviation_type, kcal_difference) VALUES (?, ?, 'ITEM_SKIPPED', 10)",
+                        planId(plan),
+                        lunch));
     }
 
     @Test
@@ -88,23 +98,47 @@ class ConstraintAndRelationshipTests extends DatabaseTestSupport {
         UUID proposal = createProposal(plan, 1);
         UUID dinner = activeItem(plan.dinner());
 
-        assertSqlState("23514", () -> app.update("""
+        assertSqlState(
+                "23514",
+                () -> app.update(
+                        """
                 INSERT INTO recovery_change (proposal_id, change_no, change_type, target_item_id, item_type, reason_category, reason_text)
-                VALUES (?, 1, 'REMOVE', ?, 'MEAL', 'TIME', 'No time')""", proposal, dinner));
-        assertSqlState("23514", () -> app.update("""
+                VALUES (?, 1, 'REMOVE', ?, 'MEAL', 'TIME', 'No time')""",
+                        proposal,
+                        dinner));
+        assertSqlState(
+                "23514",
+                () -> app.update(
+                        """
                 INSERT INTO recovery_change (proposal_id, change_no, change_type, target_item_id, item_type, exercise_id, duration_min,
                                              reason_category, reason_text)
-                VALUES (?, 1, 'ADD', ?, 'WORKOUT', (SELECT min(id) FROM exercise), 20, 'TIME', 'Fits')""", proposal, dinner));
-        assertSqlState("23514", () -> app.update("""
+                VALUES (?, 1, 'ADD', ?, 'WORKOUT', (SELECT min(id) FROM exercise), 20, 'TIME', 'Fits')""",
+                        proposal,
+                        dinner));
+        assertSqlState(
+                "23514",
+                () -> app.update(
+                        """
                 INSERT INTO recovery_change (proposal_id, change_no, change_type, target_item_id, reason_category, reason_text)
-                VALUES (?, 1, 'REMOVE', ?, 'TIME', '  ')""", proposal, dinner));
-        assertSqlState("23502", () -> app.update("""
+                VALUES (?, 1, 'REMOVE', ?, 'TIME', '  ')""",
+                        proposal,
+                        dinner));
+        assertSqlState(
+                "23502",
+                () -> app.update(
+                        """
                 INSERT INTO recovery_change (proposal_id, change_no, change_type, target_item_id, reason_category)
-                VALUES (?, 1, 'REMOVE', ?, 'TIME')""", proposal, dinner));
+                VALUES (?, 1, 'REMOVE', ?, 'TIME')""",
+                        proposal,
+                        dinner));
         // NULL must not slip through a CHECK: ADD without an item type is rejected.
-        assertSqlState("23514", () -> app.update("""
+        assertSqlState(
+                "23514",
+                () -> app.update(
+                        """
                 INSERT INTO recovery_change (proposal_id, change_no, change_type, reason_category, reason_text)
-                VALUES (?, 1, 'ADD', 'TIME', 'Fits')""", proposal));
+                VALUES (?, 1, 'ADD', 'TIME', 'Fits')""",
+                        proposal));
     }
 
     @Test
@@ -113,15 +147,23 @@ class ConstraintAndRelationshipTests extends DatabaseTestSupport {
         Plan plan = createPlan();
         UUID entry = logMeal(plan, plan.lunch(), 0);
         UUID workout = activeItem(plan.workout());
-        UUID activity = app.queryForObject("""
+        UUID activity = app.queryForObject(
+                """
                 INSERT INTO activity_entry (user_id, entry_date, exercise_id, plan_item_id, status, duration_min)
                 VALUES (?, ?, (SELECT exercise_id FROM plan_item WHERE id = ?), ?, 'COMPLETED', 30) RETURNING id""",
-                UUID.class, plan.userId(), plan.date(), workout, workout);
+                UUID.class,
+                plan.userId(),
+                plan.date(),
+                workout,
+                workout);
 
         admin.update("DELETE FROM daily_plan WHERE id = ?", planId(plan));
 
-        assertThat(app.queryForObject("SELECT plan_item_id IS NULL FROM food_entry WHERE id = ?", Boolean.class, entry)).isTrue();
-        assertThat(app.queryForObject("SELECT plan_item_id IS NULL FROM activity_entry WHERE id = ?", Boolean.class, activity)).isTrue();
+        assertThat(app.queryForObject("SELECT plan_item_id IS NULL FROM food_entry WHERE id = ?", Boolean.class, entry))
+                .isTrue();
+        assertThat(app.queryForObject(
+                        "SELECT plan_item_id IS NULL FROM activity_entry WHERE id = ?", Boolean.class, activity))
+                .isTrue();
     }
 
     @Test
@@ -138,39 +180,69 @@ class ConstraintAndRelationshipTests extends DatabaseTestSupport {
         app.update("INSERT INTO saved_meal (user_id, name) VALUES (?, 'Box')", user);
         UUID constraintId = app.queryForObject(
                 "INSERT INTO daily_constraint (user_id, constraint_date, available_time_min) VALUES (?, ?, 30) RETURNING id",
-                UUID.class, user, DAY);
+                UUID.class,
+                user,
+                DAY);
         app.update("INSERT INTO daily_constraint_equipment VALUES (?, 'DUMBBELLS')", constraintId);
-        app.update("INSERT INTO activity_entry (user_id, entry_date, exercise_id, plan_item_id, status) VALUES (?, ?, (SELECT exercise_id FROM v_active_plan_item WHERE item_key = ?), ?, 'SKIPPED')",
-                user, DAY, plan.workout(), activeItem(plan.workout()));
+        app.update(
+                "INSERT INTO activity_entry (user_id, entry_date, exercise_id, plan_item_id, status) VALUES (?, ?, (SELECT exercise_id FROM v_active_plan_item WHERE item_key = ?), ?, 'SKIPPED')",
+                user,
+                DAY,
+                plan.workout(),
+                activeItem(plan.workout()));
         int catalogueBefore = app.queryForObject("SELECT count(*) FROM food_item", Integer.class);
 
         int deleted = app.update("DELETE FROM app_user WHERE id = ?", user);
 
         assertThat(deleted).isEqualTo(1);
-        List<String> personalTables = List.of("user_profile", "user_consent", "profile_food_exclusion", "daily_constraint",
-                "saved_meal", "daily_plan", "food_entry", "activity_entry");
+        List<String> personalTables = List.of(
+                "user_profile",
+                "user_consent",
+                "profile_food_exclusion",
+                "daily_constraint",
+                "saved_meal",
+                "daily_plan",
+                "food_entry",
+                "activity_entry");
         for (String table : personalTables) {
-            assertThat(admin.queryForObject("SELECT count(*) FROM " + table + " WHERE user_id = ?", Integer.class, user))
-                    .as(table).isZero();
+            assertThat(admin.queryForObject(
+                            "SELECT count(*) FROM " + table + " WHERE user_id = ?", Integer.class, user))
+                    .as(table)
+                    .isZero();
         }
-        assertThat(admin.queryForObject("SELECT count(*) FROM daily_constraint_equipment WHERE daily_constraint_id = ?",
-                Integer.class, constraintId)).isZero();
-        assertThat(admin.queryForObject("SELECT count(*) FROM recovery_proposal WHERE id = ?", Integer.class, proposal)).isZero();
-        assertThat(admin.queryForObject("SELECT count(*) FROM recovery_decision WHERE proposal_id = ?", Integer.class, proposal)).isZero();
-        assertThat(app.queryForObject("SELECT count(*) FROM food_item", Integer.class)).isEqualTo(catalogueBefore);
+        assertThat(admin.queryForObject(
+                        "SELECT count(*) FROM daily_constraint_equipment WHERE daily_constraint_id = ?",
+                        Integer.class,
+                        constraintId))
+                .isZero();
+        assertThat(admin.queryForObject("SELECT count(*) FROM recovery_proposal WHERE id = ?", Integer.class, proposal))
+                .isZero();
+        assertThat(admin.queryForObject(
+                        "SELECT count(*) FROM recovery_decision WHERE proposal_id = ?", Integer.class, proposal))
+                .isZero();
+        assertThat(app.queryForObject("SELECT count(*) FROM food_item", Integer.class))
+                .isEqualTo(catalogueBefore);
     }
 
     @Test
     @DisplayName("ON DELETE SET NULL: deleting a saved meal keeps diary entries created from it (US-08)")
     void deletingSavedMealKeepsEntries() {
         UUID user = createUser();
-        UUID savedMeal = app.queryForObject("INSERT INTO saved_meal (user_id, name) VALUES (?, 'Usual') RETURNING id", UUID.class, user);
-        UUID entry = app.queryForObject("""
+        UUID savedMeal = app.queryForObject(
+                "INSERT INTO saved_meal (user_id, name) VALUES (?, 'Usual') RETURNING id", UUID.class, user);
+        UUID entry = app.queryForObject(
+                """
                 INSERT INTO food_entry (user_id, entry_date, meal_slot_code, input_source, saved_meal_id, food_name, portion_g, kcal, protein_g, fat_g, carbs_g)
-                VALUES (?, ?, 'BREAKFAST', 'SAVED_MEAL', ?, 'Eggs', 120, 172, 15, 11, 1) RETURNING id""", UUID.class, user, DAY, savedMeal);
+                VALUES (?, ?, 'BREAKFAST', 'SAVED_MEAL', ?, 'Eggs', 120, 172, 15, 11, 1) RETURNING id""",
+                UUID.class,
+                user,
+                DAY,
+                savedMeal);
 
         app.update("DELETE FROM saved_meal WHERE id = ?", savedMeal);
 
-        assertThat(app.queryForObject("SELECT saved_meal_id IS NULL FROM food_entry WHERE id = ?", Boolean.class, entry)).isTrue();
+        assertThat(app.queryForObject(
+                        "SELECT saved_meal_id IS NULL FROM food_entry WHERE id = ?", Boolean.class, entry))
+                .isTrue();
     }
 }

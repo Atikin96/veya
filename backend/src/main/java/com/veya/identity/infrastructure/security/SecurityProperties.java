@@ -1,10 +1,9 @@
 package com.veya.identity.infrastructure.security;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Security settings. The JWT signing secret is never stored in the repository: locally it comes from the git-ignored
@@ -18,8 +17,8 @@ import java.util.List;
  * @param corsAllowedOrigins origins of the React client allowed to call the API
  */
 @ConfigurationProperties(prefix = "veya.security")
-public record SecurityProperties(String jwtSecret, Duration jwtTtl, String jwtIssuer, int bcryptStrength,
-                                 List<String> corsAllowedOrigins) {
+public record SecurityProperties(
+        String jwtSecret, Duration jwtTtl, String jwtIssuer, int bcryptStrength, List<String> corsAllowedOrigins) {
 
     public SecurityProperties {
         if (jwtSecret == null || jwtSecret.isBlank()) {
@@ -30,7 +29,7 @@ public record SecurityProperties(String jwtSecret, Duration jwtTtl, String jwtIs
         try {
             key = Base64.getDecoder().decode(jwtSecret.trim());
         } catch (IllegalArgumentException ex) {
-            throw new IllegalStateException("VEYA_JWT_SECRET must be Base64-encoded");
+            throw new IllegalStateException("VEYA_JWT_SECRET must be Base64-encoded", ex);
         }
         if (key.length < 32) {
             throw new IllegalStateException("VEYA_JWT_SECRET must encode at least 32 bytes (256 bits)");
@@ -41,7 +40,8 @@ public record SecurityProperties(String jwtSecret, Duration jwtTtl, String jwtIs
         if (bcryptStrength < 4 || bcryptStrength > 31) {
             throw new IllegalStateException("veya.security.bcrypt-strength must be between 4 and 31");
         }
-        corsAllowedOrigins = corsAllowedOrigins == null ? List.of() : List.copyOf(corsAllowedOrigins);
+        // compact constructor: the assignment normalises the record component (PMD false positive)
+        corsAllowedOrigins = corsAllowedOrigins == null ? List.of() : List.copyOf(corsAllowedOrigins); // NOPMD
     }
 
     public byte[] jwtKey() {

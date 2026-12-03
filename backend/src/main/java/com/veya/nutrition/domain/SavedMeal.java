@@ -9,14 +9,13 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
-import org.hibernate.annotations.Generated;
-import org.springframework.data.domain.Persistable;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.Generated;
+import org.springframework.data.domain.Persistable;
 
 /**
  * A reusable meal template ({@code veya.saved_meal}) with its lines ({@code veya.saved_meal_item}) as one aggregate
@@ -47,8 +46,7 @@ public class SavedMeal implements Persistable<UUID> {
     @Transient
     private boolean isNew;
 
-    protected SavedMeal() {
-    }
+    protected SavedMeal() {}
 
     public SavedMeal(UUID userId, String name) {
         this.id = UUID.randomUUID();
@@ -57,9 +55,16 @@ public class SavedMeal implements Persistable<UUID> {
         this.isNew = true;
     }
 
-    public void addLine(Long foodId, String foodName, BigDecimal portionG, BigDecimal kcal, BigDecimal proteinG,
-                        BigDecimal fatG, BigDecimal carbsG) {
-        items.add(new SavedMealItem(this, (short) (items.size() + 1), foodId, foodName, portionG, kcal, proteinG, fatG, carbsG));
+    public void addLine(
+            Long foodId,
+            String foodName,
+            BigDecimal portionG,
+            BigDecimal kcal,
+            BigDecimal proteinG,
+            BigDecimal fatG,
+            BigDecimal carbsG) {
+        items.add(new SavedMealItem(
+                this, (short) (items.size() + 1), foodId, foodName, portionG, kcal, proteinG, fatG, carbsG));
     }
 
     public BigDecimal totalKcal() {

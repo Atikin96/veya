@@ -17,47 +17,53 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.http.ResponseEntity;
-import tools.jackson.databind.json.JsonMapper;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.net.URI;
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Recovery operations of docs/api/openapi.yaml (tag recovery, US-16 to US-19). */
 @RestController
 @RequestMapping("/api/v1")
 public class RecoveryController {
 
-    public record CreateRecoveryProposalRequest(Integer baseVersion) {
-    }
+    public record CreateRecoveryProposalRequest(Integer baseVersion) {}
 
     public record DecisionRequest(
-            @NotNull @Pattern(regexp = "ACCEPT|EDIT|REJECT", message = "must be one of ACCEPT, EDIT, REJECT") String decision,
+            @NotNull @Pattern(regexp = "ACCEPT|EDIT|REJECT", message = "must be one of ACCEPT, EDIT, REJECT")
+                    String decision,
             @NotNull @Min(1) Integer baseVersion,
-            @Size(min = 1) List<@NotNull UUID> selectedChangeIds) {
-    }
+            @Size(min = 1) List<@NotNull UUID> selectedChangeIds) {}
 
-    public record ReasonView(String category, String text) {
-    }
+    public record ReasonView(String category, String text) {}
 
-    public record RecoveryChange(UUID changeId, int changeNo, String changeType, UUID targetItemKey, PlanResponse.Item before,
-                                 ItemRef after, ReasonView reason) {
-    }
+    public record RecoveryChange(
+            UUID changeId,
+            int changeNo,
+            String changeType,
+            UUID targetItemKey,
+            PlanResponse.Item before,
+            ItemRef after,
+            ReasonView reason) {}
 
-    public record RecoveryProposal(UUID proposalId, UUID planId, int baseVersion, String status, Instant createdAt,
-                                   List<RecoveryChange> changes, Totals totals) {
-    }
+    public record RecoveryProposal(
+            UUID proposalId,
+            UUID planId,
+            int baseVersion,
+            String status,
+            Instant createdAt,
+            List<RecoveryChange> changes,
+            Totals totals) {}
 
-    public record DecisionResult(UUID proposalId, String decision, Instant decidedAt, Plan plan) {
-    }
+    public record DecisionResult(UUID proposalId, String decision, Instant decidedAt, Plan plan) {}
 
     private final RecoveryService recovery;
     private final JsonMapper json;
@@ -72,11 +78,12 @@ public class RecoveryController {
      * Content-Type (clients often send none or a form type for an empty POST); a non-empty body must be JSON.
      */
     @PostMapping("/plans/{planId}/recovery-proposals")
-    public ResponseEntity<RecoveryProposal> createRecoveryProposal(CurrentUser user, @PathVariable("planId") UUID planId,
-            @RequestBody(required = false) String body) {
+    public ResponseEntity<RecoveryProposal> createRecoveryProposal(
+            CurrentUser user, @PathVariable("planId") UUID planId, @RequestBody(required = false) String body) {
         Integer baseVersion = baseVersion(body);
         Proposal proposal = recovery.create(user.id(), planId, baseVersion);
-        return ResponseEntity.created(URI.create("/api/v1/recovery-proposals/" + proposal.header().proposalId()))
+        return ResponseEntity.created(URI.create(
+                        "/api/v1/recovery-proposals/" + proposal.header().proposalId()))
                 .body(view(proposal));
     }
 
@@ -88,8 +95,8 @@ public class RecoveryController {
 
     /** operationId decideRecoveryProposal (US-18): ACCEPT / REJECT; EDIT is blocked by Q12. */
     @PostMapping("/recovery-proposals/{proposalId}/decision")
-    public DecisionResult decideRecoveryProposal(CurrentUser user, @PathVariable("proposalId") UUID proposalId,
-                                                 @Valid @RequestBody DecisionRequest r) {
+    public DecisionResult decideRecoveryProposal(
+            CurrentUser user, @PathVariable("proposalId") UUID proposalId, @Valid @RequestBody DecisionRequest r) {
         if (r.selectedChangeIds() != null && !"EDIT".equals(r.decision())) {
             throw ApiException.validation("selectedChangeIds", "must be absent for " + r.decision());
         }
@@ -115,16 +122,37 @@ public class RecoveryController {
     }
 
     private static RecoveryProposal view(Proposal p) {
-        return new RecoveryProposal(p.header().proposalId(), p.header().planId(), p.header().baseVersion(), p.header().status(),
-                p.header().createdAt(), p.changes().stream().map(RecoveryController::change).toList(), p.totals());
+        return new RecoveryProposal(
+                p.header().proposalId(),
+                p.header().planId(),
+                p.header().baseVersion(),
+                p.header().status(),
+                p.header().createdAt(),
+                p.changes().stream().map(RecoveryController::change).toList(),
+                p.totals());
     }
 
     private static RecoveryChange change(ChangeRow c) {
-        ItemRef after = "REMOVE".equals(c.changeType()) ? null : new ItemRef(c.itemType(), c.mealSlot(),
-                PlanResponse.time(c.plannedTime()), c.mealId() == null ? null : new MealRef(c.mealId(), c.mealName()),
-                c.exerciseId() == null ? null : new ExerciseRef(c.exerciseId(), c.exerciseName()), c.plannedKcal(),
-                c.plannedProteinG(), c.plannedFatG(), c.plannedCarbsG(), c.durationMin());
-        return new RecoveryChange(c.changeId(), c.changeNo(), c.changeType(), c.target() == null ? null : c.target().itemKey(),
-                c.target() == null ? null : PlanResponse.item(c.target()), after, new ReasonView(c.reasonCategory(), c.reasonText()));
+        ItemRef after = "REMOVE".equals(c.changeType())
+                ? null
+                : new ItemRef(
+                        c.itemType(),
+                        c.mealSlot(),
+                        PlanResponse.time(c.plannedTime()),
+                        c.mealId() == null ? null : new MealRef(c.mealId(), c.mealName()),
+                        c.exerciseId() == null ? null : new ExerciseRef(c.exerciseId(), c.exerciseName()),
+                        c.plannedKcal(),
+                        c.plannedProteinG(),
+                        c.plannedFatG(),
+                        c.plannedCarbsG(),
+                        c.durationMin());
+        return new RecoveryChange(
+                c.changeId(),
+                c.changeNo(),
+                c.changeType(),
+                c.target() == null ? null : c.target().itemKey(),
+                c.target() == null ? null : PlanResponse.item(c.target()),
+                after,
+                new ReasonView(c.reasonCategory(), c.reasonText()));
     }
 }

@@ -25,8 +25,11 @@ public class ApiException extends RuntimeException {
     }
 
     public static ApiException validation(String field, String message) {
-        return new ApiException(ErrorCode.VALIDATION_FAILED, "One or more fields are invalid.",
-                List.of(FieldViolation.of(field, message)), Map.of());
+        return new ApiException(
+                ErrorCode.VALIDATION_FAILED,
+                "One or more fields are invalid.",
+                List.of(FieldViolation.of(field, message)),
+                Map.of());
     }
 
     public static ApiException validation(List<FieldViolation> errors) {

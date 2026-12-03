@@ -1,13 +1,12 @@
 package com.veya.shared.persistence;
 
 import com.veya.shared.web.FieldViolation;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Component;
-
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
 
 /**
  * Validates codes against the reference tables (goal_type, meal_slot, equipment, ingredient), so an unknown code is
@@ -17,7 +16,10 @@ import java.util.Set;
 public class ReferenceCodes {
 
     public enum Vocabulary {
-        GOAL("goal_type"), MEAL_SLOT("meal_slot"), EQUIPMENT("equipment"), INGREDIENT("ingredient");
+        GOAL("goal_type"),
+        MEAL_SLOT("meal_slot"),
+        EQUIPMENT("equipment"),
+        INGREDIENT("ingredient");
 
         private final String table;
 
@@ -37,12 +39,15 @@ public class ReferenceCodes {
             return Set.of();
         }
         return new HashSet<>(jdbc.sql("SELECT code FROM " + vocabulary.table + " WHERE code IN (:codes)")
-                .param("codes", codes).query(String.class).list());
+                .param("codes", codes)
+                .query(String.class)
+                .list());
     }
 
     /** Adds a field error for each unknown or duplicated code of {@code codes} (field {@code name[i]}). */
     public void check(Vocabulary vocabulary, String field, List<String> codes, List<FieldViolation> errors) {
-        Set<String> known = existing(vocabulary, codes.stream().filter(c -> c != null).toList());
+        Set<String> known =
+                existing(vocabulary, codes.stream().filter(c -> c != null).toList());
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < codes.size(); i++) {
             String code = codes.get(i);

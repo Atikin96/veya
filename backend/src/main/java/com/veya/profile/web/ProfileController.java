@@ -10,15 +10,14 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
 
 /** operationIds getMyProfile, saveMyProfile (US-02, US-03). Targets are entered by the user, never calculated. */
 @RestController
@@ -31,12 +30,16 @@ public class ProfileController {
             @NotNull @DecimalMin("0") @DecimalMax("1000") @Digits(integer = 4, fraction = 1) BigDecimal proteinTargetG,
             @NotNull @DecimalMin("0") @DecimalMax("1000") @Digits(integer = 4, fraction = 1) BigDecimal fatTargetG,
             @NotNull @DecimalMin("0") @DecimalMax("1000") @Digits(integer = 4, fraction = 1) BigDecimal carbsTargetG,
-            @NotNull List<String> foodExclusions) {
-    }
+            @NotNull List<String> foodExclusions) {}
 
-    public record Profile(String goal, int energyTargetKcal, BigDecimal proteinTargetG, BigDecimal fatTargetG,
-                          BigDecimal carbsTargetG, List<String> foodExclusions, Instant updatedAt) {
-    }
+    public record Profile(
+            String goal,
+            int energyTargetKcal,
+            BigDecimal proteinTargetG,
+            BigDecimal fatTargetG,
+            BigDecimal carbsTargetG,
+            List<String> foodExclusions,
+            Instant updatedAt) {}
 
     private final ProfileService profiles;
 
@@ -51,12 +54,24 @@ public class ProfileController {
 
     @PutMapping
     public Profile saveMyProfile(CurrentUser user, @Valid @RequestBody ProfileRequest request) {
-        return map(profiles.save(user.id(), request.goal(), request.energyTargetKcal(), request.proteinTargetG(),
-                request.fatTargetG(), request.carbsTargetG(), request.foodExclusions()));
+        return map(profiles.save(
+                user.id(),
+                request.goal(),
+                request.energyTargetKcal(),
+                request.proteinTargetG(),
+                request.fatTargetG(),
+                request.carbsTargetG(),
+                request.foodExclusions()));
     }
 
     private static Profile map(UserProfile p) {
-        return new Profile(p.getGoalCode(), p.getEnergyTargetKcal(), p.getProteinTargetG(), p.getFatTargetG(),
-                p.getCarbsTargetG(), p.getFoodExclusions(), p.getUpdatedAt());
+        return new Profile(
+                p.getGoalCode(),
+                p.getEnergyTargetKcal(),
+                p.getProteinTargetG(),
+                p.getFatTargetG(),
+                p.getCarbsTargetG(),
+                p.getFoodExclusions(),
+                p.getUpdatedAt());
     }
 }

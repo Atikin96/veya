@@ -5,7 +5,6 @@ import com.veya.planning.api.HardConstraints.CatalogMeal;
 import com.veya.planning.api.HardConstraints.DayConditions;
 import com.veya.planning.api.HardConstraints.Violation;
 import com.veya.planning.api.HardConstraints.ViolationType;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -26,8 +25,7 @@ public final class MealPlanner {
     /** Candidates kept per slot (closest to the per-slot share) - bounds the search to at most 10^slots combinations. */
     static final int CANDIDATES_PER_SLOT = 10;
 
-    public record Choice(String slot, CatalogMeal meal) {
-    }
+    public record Choice(String slot, CatalogMeal meal) {}
 
     /** Either {@code choices} (feasible) or {@code blocking} (no feasible plan) is non-empty. */
     public record Suggestion(List<Choice> choices, BigDecimal totalKcal, List<Violation> blocking) {
@@ -37,23 +35,28 @@ public final class MealPlanner {
         }
     }
 
-    private MealPlanner() {
-    }
+    private MealPlanner() {}
 
-    public static Suggestion suggest(List<String> slots, List<CatalogMeal> meals, DayConditions day, BigDecimal targetKcal,
-                                     int tolerancePct) {
+    public static Suggestion suggest(
+            List<String> slots, List<CatalogMeal> meals, DayConditions day, BigDecimal targetKcal, int tolerancePct) {
         if (targetKcal == null) {
-            return infeasible(List.of(new Violation(ViolationType.NUTRITION_TARGET,
+            return infeasible(List.of(new Violation(
+                    ViolationType.NUTRITION_TARGET,
                     "Save your profile with a daily energy target first (PUT /api/v1/me/profile).")));
         }
         BigDecimal share = targetKcal.divide(BigDecimal.valueOf(slots.size()), 1, RoundingMode.HALF_UP);
         List<List<CatalogMeal>> candidates = new ArrayList<>();
         List<Violation> blocking = new ArrayList<>();
         for (String slot : slots) {
-            List<CatalogMeal> fitting = meals.stream().filter(m -> m.fitsSlot(slot)).toList();
-            List<CatalogMeal> feasible = fitting.stream().filter(m -> HardConstraints.check(m, day).isEmpty())
-                    .sorted(Comparator.comparing((CatalogMeal m) -> m.kcal().subtract(share).abs()).thenComparingLong(CatalogMeal::id))
-                    .limit(CANDIDATES_PER_SLOT).toList();
+            List<CatalogMeal> fitting =
+                    meals.stream().filter(m -> m.fitsSlot(slot)).toList();
+            List<CatalogMeal> feasible = fitting.stream()
+                    .filter(m -> HardConstraints.check(m, day).isEmpty())
+                    .sorted(Comparator.comparing(
+                                    (CatalogMeal m) -> m.kcal().subtract(share).abs())
+                            .thenComparingLong(CatalogMeal::id))
+                    .limit(CANDIDATES_PER_SLOT)
+                    .toList();
             if (feasible.isEmpty()) {
                 blocking.add(HardConstraints.summarize(slot, fitting, day));
             }
@@ -64,16 +67,21 @@ public final class MealPlanner {
         }
         List<CatalogMeal> best = search(candidates, targetKcal);
         if (best == null) {
-            return infeasible(List.of(new Violation(ViolationType.NUTRITION_TARGET,
+            return infeasible(List.of(new Violation(
+                    ViolationType.NUTRITION_TARGET,
                     "Not enough different meals fit your constraints for " + slots.size() + " slots.")));
         }
         BigDecimal total = best.stream().map(CatalogMeal::kcal).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal allowed = targetKcal.multiply(BigDecimal.valueOf(tolerancePct)).divide(BigDecimal.valueOf(100), 1,
-                RoundingMode.HALF_UP);
+        BigDecimal allowed = targetKcal
+                .multiply(BigDecimal.valueOf(tolerancePct))
+                .divide(BigDecimal.valueOf(100), 1, RoundingMode.HALF_UP);
         if (total.subtract(targetKcal).abs().compareTo(allowed) > 0) {
-            return infeasible(List.of(new Violation(ViolationType.NUTRITION_TARGET, "The closest feasible combination has "
-                    + total + " kcal; the acceptable range is " + targetKcal.subtract(allowed) + "-" + targetKcal.add(allowed)
-                    + " kcal (target " + targetKcal + " kcal +/- " + tolerancePct + "%).")));
+            return infeasible(List.of(new Violation(
+                    ViolationType.NUTRITION_TARGET,
+                    "The closest feasible combination has "
+                            + total + " kcal; the acceptable range is " + targetKcal.subtract(allowed) + "-"
+                            + targetKcal.add(allowed)
+                            + " kcal (target " + targetKcal + " kcal +/- " + tolerancePct + "%).")));
         }
         List<Choice> choices = new ArrayList<>();
         for (int i = 0; i < slots.size(); i++) {
@@ -97,15 +105,18 @@ public final class MealPlanner {
                 combo.add(meal);
             }
             if (distinct) {
-                BigDecimal diff = combo.stream().map(CatalogMeal::kcal).reduce(BigDecimal.ZERO, BigDecimal::add)
-                        .subtract(target).abs();
+                BigDecimal diff = combo.stream()
+                        .map(CatalogMeal::kcal)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .subtract(target)
+                        .abs();
                 if (bestDiff == null || diff.compareTo(bestDiff) < 0) {
                     best = combo;
                     bestDiff = diff;
                 }
             }
             int pos = index.length - 1;
-            while (pos >= 0 && ++index[pos] == candidates.get(pos).size()) {
+            while (pos >= 0 && ++index[pos] == candidates.get(pos).size()) { // NOPMD - odometer increment
                 index[pos] = 0;
                 pos--;
             }

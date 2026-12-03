@@ -1,11 +1,10 @@
 package com.veya.identity.infrastructure;
 
 import com.veya.identity.domain.AppUser;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 /** Spring Data JPA repository of accounts. Lookups by e-mail are case-insensitive (unique index on lower(email)). */
 public interface UserRepository extends JpaRepository<AppUser, UUID> {

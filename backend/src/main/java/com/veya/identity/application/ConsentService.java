@@ -7,15 +7,14 @@ import com.veya.identity.infrastructure.ConsentRepository;
 import com.veya.shared.persistence.DatabaseErrors;
 import com.veya.shared.web.ApiException;
 import com.veya.shared.web.ErrorCode;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Clock;
-import java.util.List;
-import java.util.UUID;
 
 /**
  * LEG-2 / Q7: explicit, separately recorded and versioned consent. Withdrawal only records the time; what the
@@ -57,7 +56,11 @@ public class ConsentService {
         }
         try {
             UserConsent consent = consents.saveAndFlush(new UserConsent(userId, document));
-            log.info("Consent granted userId={} document={} {}", userId, document.getConsentType(), document.getVersion());
+            log.info(
+                    "Consent granted userId={} document={} {}",
+                    userId,
+                    document.getConsentType(),
+                    document.getVersion());
             return consent;
         } catch (DataIntegrityViolationException ex) {
             if ("user_consent_active_uq".equals(DatabaseErrors.constraintName(ex))) {
@@ -79,12 +82,16 @@ public class ConsentService {
         }
         consent.withdraw(clock.instant());
         consents.flush();
-        log.info("Consent withdrawn userId={} document={}", userId, consent.getDocument().getConsentType());
+        log.info(
+                "Consent withdrawn userId={} document={}",
+                userId,
+                consent.getDocument().getConsentType());
         return consent;
     }
 
     private static ApiException alreadyActive(ConsentDocument document) {
-        return new ApiException(ErrorCode.CONSENT_ALREADY_ACTIVE,
+        return new ApiException(
+                ErrorCode.CONSENT_ALREADY_ACTIVE,
                 "Consent to " + document.getConsentType() + " " + document.getVersion() + " is already active.");
     }
 }

@@ -1,5 +1,8 @@
 package com.veya.identity.infrastructure.security;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -7,16 +10,11 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.util.UUID;
-
 /** Issues signed access tokens. Claims: sub = user id, iss, iat, exp, jti. No e-mail or other personal data. */
 @Service
 public class TokenService {
 
-    public record IssuedToken(String accessToken, long expiresInSeconds) {
-    }
+    public record IssuedToken(String accessToken, long expiresInSeconds) {}
 
     private final JwtEncoder encoder;
     private final SecurityProperties properties;

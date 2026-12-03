@@ -13,13 +13,6 @@ import com.veya.shared.persistence.DatabaseErrors;
 import com.veya.shared.web.ApiException;
 import com.veya.shared.web.ErrorCode;
 import com.veya.shared.web.FieldViolation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -31,6 +24,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Registration, sign-in, account, export and deletion (US-01, US-04, US-30, LEG-2, LEG-4, Q6-Q8, Q13). */
 @Service
@@ -51,8 +50,14 @@ public class AccountService {
     /** Compared against when the e-mail is unknown, so both failure cases cost the same time (no account probing). */
     private final String timingDummyHash;
 
-    public AccountService(UserRepository users, ConsentRepository consents, ConsentDocumentRepository documents,
-                          UserDataExport export, PasswordEncoder passwordEncoder, TokenService tokens, Clock clock) {
+    public AccountService(
+            UserRepository users,
+            ConsentRepository consents,
+            ConsentDocumentRepository documents,
+            UserDataExport export,
+            PasswordEncoder passwordEncoder,
+            TokenService tokens,
+            Clock clock) {
         this.users = users;
         this.consents = consents;
         this.documents = documents;
@@ -70,8 +75,8 @@ public class AccountService {
      */
     @Transactional
     public AppUser register(String email, String password, List<Integer> consentDocumentIds) {
-        Map<Integer, ConsentDocument> current = documents.findCurrent().stream()
-                .collect(Collectors.toMap(ConsentDocument::getId, Function.identity()));
+        Map<Integer, ConsentDocument> current =
+                documents.findCurrent().stream().collect(Collectors.toMap(ConsentDocument::getId, Function.identity()));
         List<FieldViolation> errors = validateRegistration(password, consentDocumentIds, current.keySet());
         if (!errors.isEmpty()) {
             throw ApiException.validation(errors);
@@ -97,8 +102,8 @@ public class AccountService {
     }
 
     /** Pure validation of a registration request (unit-tested in AccountServiceTests). */
-    static List<FieldViolation> validateRegistration(String password, List<Integer> consentDocumentIds,
-                                                     Set<Integer> currentDocumentIds) {
+    static List<FieldViolation> validateRegistration(
+            String password, List<Integer> consentDocumentIds, Set<Integer> currentDocumentIds) {
         List<FieldViolation> errors = new ArrayList<>();
         if (password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
             errors.add(FieldViolation.of("password", "must not be longer than 72 bytes"));
@@ -108,13 +113,17 @@ public class AccountService {
         }
         for (int i = 0; i < consentDocumentIds.size(); i++) {
             if (!currentDocumentIds.contains(consentDocumentIds.get(i))) {
-                errors.add(new FieldViolation("consentDocumentIds[" + i + "]", "is not a current consent document",
+                errors.add(new FieldViolation(
+                        "consentDocumentIds[" + i + "]",
+                        "is not a current consent document",
                         consentDocumentIds.get(i)));
             }
         }
         if (!consentDocumentIds.containsAll(currentDocumentIds)) {
-            errors.add(FieldViolation.of("consentDocumentIds",
-                    "must accept all current consent documents " + currentDocumentIds.stream().sorted().toList()));
+            errors.add(FieldViolation.of(
+                    "consentDocumentIds",
+                    "must accept all current consent documents "
+                            + currentDocumentIds.stream().sorted().toList()));
         }
         return errors;
     }
@@ -138,8 +147,9 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public AppUser account(UUID userId) {
-        return users.findById(userId).orElseThrow(() ->
-                new ApiException(ErrorCode.AUTHENTICATION_REQUIRED, "A valid bearer token is required."));
+        return users.findById(userId)
+                .orElseThrow(
+                        () -> new ApiException(ErrorCode.AUTHENTICATION_REQUIRED, "A valid bearer token is required."));
     }
 
     /** US-04: deletes the account; ON DELETE CASCADE removes all personal records in the same statement. */

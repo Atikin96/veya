@@ -1,13 +1,12 @@
 package com.veya;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.flywaydb.core.Flyway;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 /**
  * PostgreSQL 17 test database provisioned exactly like {@code infra/docker-compose.yml}: the container runs
@@ -33,8 +32,7 @@ public final class VeyaTestDatabase {
 
     private static PostgreSQLContainer shared;
 
-    private VeyaTestDatabase() {
-    }
+    private VeyaTestDatabase() {}
 
     /** Container shared by all Spring test contexts in this JVM (started once, removed by Ryuk at exit). */
     public static synchronized PostgreSQLContainer shared() {

@@ -10,11 +10,13 @@ import java.util.UUID;
  */
 public interface PlanReferences {
 
-    enum ItemType { MEAL, WORKOUT }
+    enum ItemType {
+        MEAL,
+        WORKOUT
+    }
 
     /** An item of the active plan version that a diary/workout record may refer to. */
-    record ActiveItem(UUID planItemId, UUID itemKey, String status) {
-    }
+    record ActiveItem(UUID planItemId, UUID itemKey, String status) {}
 
     /**
      * Resolves {@code itemKey} for a record of {@code userId} on {@code date}. Errors: another user's item -> 403

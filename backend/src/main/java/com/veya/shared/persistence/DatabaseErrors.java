@@ -2,10 +2,10 @@ package com.veya.shared.persistence;
 
 import com.veya.shared.web.ApiException;
 import com.veya.shared.web.ErrorCode;
-import org.postgresql.util.PSQLException;
-import org.springframework.dao.DataAccessException;
-
 import java.sql.SQLException;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
+import org.springframework.dao.DataAccessException;
 
 /**
  * Maps errors raised by the database (guard triggers and routines, error codes VYnnn - docs/database/README.md)
@@ -15,8 +15,7 @@ import java.sql.SQLException;
  */
 public final class DatabaseErrors {
 
-    private DatabaseErrors() {
-    }
+    private DatabaseErrors() {}
 
     public static String sqlState(Throwable ex) {
         for (Throwable t = ex; t != null; t = t.getCause()) {
@@ -29,8 +28,11 @@ public final class DatabaseErrors {
 
     public static String constraintName(Throwable ex) {
         for (Throwable t = ex; t != null; t = t.getCause()) {
-            if (t instanceof PSQLException psql && psql.getServerErrorMessage() != null) {
-                return psql.getServerErrorMessage().getConstraint();
+            if (t instanceof PSQLException psql) {
+                ServerErrorMessage server = psql.getServerErrorMessage();
+                if (server != null) {
+                    return server.getConstraint();
+                }
             }
         }
         return null;
@@ -47,8 +49,11 @@ public final class DatabaseErrors {
 
     private static String serverMessage(Throwable ex) {
         for (Throwable t = ex; t != null; t = t.getCause()) {
-            if (t instanceof PSQLException psql && psql.getServerErrorMessage() != null) {
-                return psql.getServerErrorMessage().getMessage();
+            if (t instanceof PSQLException psql) {
+                ServerErrorMessage server = psql.getServerErrorMessage();
+                if (server != null) {
+                    return server.getMessage();
+                }
             }
         }
         return null;
@@ -65,9 +70,9 @@ public final class DatabaseErrors {
             case "VY404" -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, serverMessage(ex));
             case "VY409" -> new ApiException(ErrorCode.STALE_PLAN_VERSION, serverMessage(ex));
             case "VY001" -> new ApiException(ErrorCode.IMMUTABLE_HISTORY, serverMessage(ex));
-            // check, foreign key, not-null and value-format violations that request validation did not catch
-            case "23514", "23503", "23502", "22001", "22003", "22P02", "22007", "22008" ->
-                    new ApiException(ErrorCode.VALIDATION_FAILED, "One or more values are not accepted.");
+                // check, foreign key, not-null and value-format violations that request validation did not catch
+            case "23514", "23503", "23502", "22001", "22003", "22P02", "22007", "22008" -> new ApiException(
+                    ErrorCode.VALIDATION_FAILED, "One or more values are not accepted.");
             default -> null;
         };
     }

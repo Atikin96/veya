@@ -6,13 +6,12 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.DynamicUpdate;
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
-
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 /**
  * Account ({@code veya.app_user}, US-01). The password is stored only as a bcrypt hash and never leaves the identity
@@ -46,8 +45,7 @@ public class AppUser {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private Instant updatedAt;
 
-    protected AppUser() {
-    }
+    protected AppUser() {}
 
     public AppUser(String email, String passwordHash, Instant adultConfirmedAt) {
         this.email = Objects.requireNonNull(email);

@@ -2,6 +2,9 @@ package com.veya.shared.web;
 
 import com.veya.shared.persistence.DatabaseErrors;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
@@ -27,10 +30,6 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-
 /**
  * Renders every error as RFC 9457 Problem Details with a stable {@code code} (NFR-14). Never logs request bodies,
  * passwords, tokens or database values (LEG-5, NFR-08): unexpected errors are logged by type and SQL state only.
@@ -53,45 +52,56 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> handleDatabase(DataAccessException ex, HttpServletRequest request) {
         ApiException mapped = DatabaseErrors.toApiException(ex);
         if (mapped == null) {
-            log.error("Unexpected database error {} (SQL state {}, root cause {}) {}", ex.getClass().getSimpleName(),
-                    DatabaseErrors.sqlState(ex), rootCause(ex).getClass().getName(), DatabaseErrors.loggableDetail(ex));
-            return ProblemDetails.response(ProblemDetails.of(ErrorCode.INTERNAL_ERROR,
-                    "An unexpected error occurred.", ProblemDetails.instance(request)));
+            log.error(
+                    "Unexpected database error {} (SQL state {}, root cause {}) {}",
+                    ex.getClass().getSimpleName(),
+                    DatabaseErrors.sqlState(ex),
+                    rootCause(ex).getClass().getName(),
+                    DatabaseErrors.loggableDetail(ex));
+            return ProblemDetails.response(ProblemDetails.of(
+                    ErrorCode.INTERNAL_ERROR, "An unexpected error occurred.", ProblemDetails.instance(request)));
         }
         return handleApi(mapped, request);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException ex, WebRequest request) {
-        return validationProblem(List.of(new FieldViolation(ex.getName(), "has an invalid format", simple(ex.getValue()))), request);
+        return validationProblem(
+                List.of(new FieldViolation(ex.getName(), "has an invalid format", simple(ex.getValue()))), request);
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpected(Exception ex, HttpServletRequest request) {
-        log.error("Unexpected error {} (root cause {})", ex.getClass().getName(), rootCause(ex).getClass().getName());
-        return ProblemDetails.response(ProblemDetails.of(ErrorCode.INTERNAL_ERROR,
-                "An unexpected error occurred.", ProblemDetails.instance(request)));
+        log.error(
+                "Unexpected error {} (root cause {})",
+                ex.getClass().getName(),
+                rootCause(ex).getClass().getName());
+        return ProblemDetails.response(ProblemDetails.of(
+                ErrorCode.INTERNAL_ERROR, "An unexpected error occurred.", ProblemDetails.instance(request)));
     }
 
     @Override
-    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex, HttpHeaders headers,
-                                                                  HttpStatusCode status, WebRequest request) {
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<FieldViolation> errors = new ArrayList<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
             errors.add(violation(error.getField(), error.getDefaultMessage(), error.getRejectedValue()));
         }
-        ex.getBindingResult().getGlobalErrors().forEach(error ->
-                errors.add(FieldViolation.of(error.getObjectName(), error.getDefaultMessage())));
+        ex.getBindingResult()
+                .getGlobalErrors()
+                .forEach(error -> errors.add(FieldViolation.of(error.getObjectName(), error.getDefaultMessage())));
         return validationProblem(errors, request);
     }
 
     @Override
-    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
-            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<FieldViolation> errors = new ArrayList<>();
         ex.getParameterValidationResults().forEach(result -> {
             RequestParam param = result.getMethodParameter().getParameterAnnotation(RequestParam.class);
-            String name = param != null && !param.name().isEmpty() ? param.name() : result.getMethodParameter().getParameterName();
+            String name = param != null && !param.name().isEmpty()
+                    ? param.name()
+                    : result.getMethodParameter().getParameterName();
             for (MessageSourceResolvable error : result.getResolvableErrors()) {
                 errors.add(violation(name, error.getDefaultMessage(), result.getArgument()));
             }
@@ -100,45 +110,57 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @Override
-    protected ResponseEntity<Object> handleMissingServletRequestParameter(MissingServletRequestParameterException ex,
-            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    protected ResponseEntity<Object> handleMissingServletRequestParameter(
+            MissingServletRequestParameterException ex,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
         return validationProblem(List.of(FieldViolation.of(ex.getParameterName(), "is required")), request);
     }
 
     @Override
-    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex, HttpHeaders headers,
-                                                                  HttpStatusCode status, WebRequest request) {
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
             if (cause instanceof UnrecognizedPropertyException unknown) {
                 return validationProblem(List.of(FieldViolation.of(path(unknown), "is not a known field")), request);
             }
             if (cause instanceof DatabindException databind && !path(databind).isEmpty()) {
-                return validationProblem(List.of(FieldViolation.of(path(databind), "has an invalid type or format")), request);
+                return validationProblem(
+                        List.of(FieldViolation.of(path(databind), "has an invalid type or format")), request);
             }
         }
-        return ProblemDetails.response(ProblemDetails.of(ErrorCode.MALFORMED_REQUEST, HttpStatus.BAD_REQUEST,
-                "The request body is missing or is not valid JSON.", path(request)));
+        return ProblemDetails.response(ProblemDetails.of(
+                ErrorCode.MALFORMED_REQUEST,
+                HttpStatus.BAD_REQUEST,
+                "The request body is missing or is not valid JSON.",
+                path(request)));
     }
 
     /** Standard Spring MVC errors (404 no handler, 405, 406, 415, ...) get the VEYA format as well. */
     @Override
-    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
-                                                             HttpStatusCode statusCode, WebRequest request) {
-        ErrorCode code = switch (statusCode.value()) {
-            case 401 -> ErrorCode.AUTHENTICATION_REQUIRED;
-            case 403 -> ErrorCode.ACCESS_DENIED;
-            case 404 -> ErrorCode.RESOURCE_NOT_FOUND;
-            default -> statusCode.is4xxClientError() ? ErrorCode.MALFORMED_REQUEST : ErrorCode.INTERNAL_ERROR;
-        };
-        String detail = switch (statusCode.value()) {
-            case 404 -> "The requested resource does not exist.";
-            case 405 -> "The HTTP method is not supported for this resource.";
-            case 406 -> "The requested media type is not supported.";
-            case 415 -> "The request content type is not supported; use application/json.";
-            default -> code.title();
-        };
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        ErrorCode code =
+                switch (statusCode.value()) {
+                    case 401 -> ErrorCode.AUTHENTICATION_REQUIRED;
+                    case 403 -> ErrorCode.ACCESS_DENIED;
+                    case 404 -> ErrorCode.RESOURCE_NOT_FOUND;
+                    default -> statusCode.is4xxClientError() ? ErrorCode.MALFORMED_REQUEST : ErrorCode.INTERNAL_ERROR;
+                };
+        String detail =
+                switch (statusCode.value()) {
+                    case 404 -> "The requested resource does not exist.";
+                    case 405 -> "The HTTP method is not supported for this resource.";
+                    case 406 -> "The requested media type is not supported.";
+                    case 415 -> "The request content type is not supported; use application/json.";
+                    default -> code.title();
+                };
         ProblemDetail problem = ProblemDetails.of(code, statusCode, detail, path(request));
-        return ResponseEntity.status(statusCode).headers(headers).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+        return ResponseEntity.status(statusCode)
+                .headers(headers)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 
     private ResponseEntity<Object> validationProblem(List<FieldViolation> errors, WebRequest request) {
@@ -148,7 +170,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static Throwable rootCause(Throwable ex) {
         Throwable t = ex;
-        while (t.getCause() != null && t.getCause() != t) {
+        while (t.getCause() != null && t.getCause() != t) { // NOPMD - identity check ends a cause cycle
             t = t.getCause();
         }
         return t;
@@ -180,6 +202,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private static String path(WebRequest request) {
-        return request instanceof ServletWebRequest servlet ? servlet.getRequest().getRequestURI() : null;
+        return request instanceof ServletWebRequest servlet
+                ? servlet.getRequest().getRequestURI()
+                : null;
     }
 }

@@ -1,6 +1,8 @@
 package com.veya.identity.infrastructure.security;
 
 import com.veya.identity.api.CurrentUser;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
@@ -13,9 +15,6 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import java.util.List;
-import java.util.UUID;
-
 /** Resolves {@link CurrentUser} handler parameters from the verified JWT. */
 @Configuration
 public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolver, WebMvcConfigurer {
@@ -26,8 +25,11 @@ public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolve
     }
 
     @Override
-    public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
-                                  NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
+    public Object resolveArgument(
+            MethodParameter parameter,
+            ModelAndViewContainer mavContainer,
+            NativeWebRequest webRequest,
+            WebDataBinderFactory binderFactory) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (!(authentication instanceof JwtAuthenticationToken jwt)) {
             throw new AuthenticationCredentialsNotFoundException("No authenticated user");

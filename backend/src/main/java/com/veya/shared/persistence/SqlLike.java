@@ -5,8 +5,7 @@ import java.util.Locale;
 /** Escapes user text for a case-insensitive {@code lower(column) LIKE '%' || :text || '%'} search. */
 public final class SqlLike {
 
-    private SqlLike() {
-    }
+    private SqlLike() {}
 
     /**
      * Lower-cases the text and escapes the LIKE wildcards {@code %} and {@code _} and the escape character itself
@@ -18,6 +17,9 @@ public final class SqlLike {
         if (text == null) {
             return null;
         }
-        return text.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return text.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 }

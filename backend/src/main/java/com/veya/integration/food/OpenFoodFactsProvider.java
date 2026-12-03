@@ -1,10 +1,5 @@
 package com.veya.integration.food;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -18,6 +13,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Open Food Facts adapter (public API, no key; data licence ODbL - attribution is returned with every product).
@@ -36,13 +35,17 @@ public class OpenFoodFactsProvider implements FoodProvider {
     private final HttpClient http;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public OpenFoodFactsProvider(@Value("${veya.food-provider.enabled:false}") boolean enabled,
-                                 @Value("${veya.food-provider.base-url:https://world.openfoodfacts.org}") String baseUrl,
-                                 @Value("${veya.food-provider.timeout:PT2S}") Duration timeout) {
+    public OpenFoodFactsProvider(
+            @Value("${veya.food-provider.enabled:false}") boolean enabled,
+            @Value("${veya.food-provider.base-url:https://world.openfoodfacts.org}") String baseUrl,
+            @Value("${veya.food-provider.timeout:PT2S}") Duration timeout) {
         this.enabled = enabled;
         this.baseUrl = URI.create(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
         this.timeout = timeout;
-        this.http = HttpClient.newBuilder().connectTimeout(timeout).followRedirects(HttpClient.Redirect.NORMAL).build();
+        this.http = HttpClient.newBuilder()
+                .connectTimeout(timeout)
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
     }
 
     @Override
@@ -59,8 +62,12 @@ public class OpenFoodFactsProvider implements FoodProvider {
     public List<ProviderFood> search(String text, int limit) {
         URI uri = baseUrl.resolve("cgi/search.pl?search_simple=1&json=1&page_size=" + limit + "&fields=" + FIELDS
                 + "&search_terms=" + URLEncoder.encode(text, StandardCharsets.UTF_8));
-        HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout)
-                .header("User-Agent", "VEYA/0.1 (educational project)").header("Accept", "application/json").GET().build();
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(timeout)
+                .header("User-Agent", "VEYA/0.1 (educational project)")
+                .header("Accept", "application/json")
+                .GET()
+                .build();
         HttpResponse<String> response;
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofString());
@@ -92,14 +99,20 @@ public class OpenFoodFactsProvider implements FoodProvider {
             BigDecimal protein = number(n, "proteins_100g");
             BigDecimal fat = number(n, "fat_100g");
             BigDecimal carbs = number(n, "carbohydrates_100g");
-            if (code.isEmpty() || code.length() > 100 || name.isEmpty() || kcal == null || protein == null || fat == null
+            if (code.isEmpty()
+                    || code.length() > 100
+                    || name.isEmpty()
+                    || kcal == null
+                    || protein == null
+                    || fat == null
                     || carbs == null) {
                 continue;
             }
-            boolean plausible = kcal.compareTo(BigDecimal.valueOf(900)) <= 0 && protein.add(fat).add(carbs)
-                    .compareTo(BigDecimal.valueOf(100)) <= 0;
+            boolean plausible = kcal.compareTo(BigDecimal.valueOf(900)) <= 0
+                    && protein.add(fat).add(carbs).compareTo(BigDecimal.valueOf(100)) <= 0;
             if (plausible) {
-                foods.add(new ProviderFood(code, name.length() > 200 ? name.substring(0, 200) : name, kcal, protein, fat, carbs));
+                foods.add(new ProviderFood(
+                        code, name.length() > 200 ? name.substring(0, 200) : name, kcal, protein, fat, carbs));
             }
             if (foods.size() == limit) {
                 break;

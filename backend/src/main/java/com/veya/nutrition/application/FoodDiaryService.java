@@ -15,11 +15,6 @@ import com.veya.shared.persistence.ReferenceCodes.Vocabulary;
 import com.veya.shared.web.ApiException;
 import com.veya.shared.web.FieldViolation;
 import jakarta.persistence.EntityManager;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -29,6 +24,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Food diary: log and correct confirmed entries (US-06), daily totals against the profile targets (US-07) and recent
@@ -40,22 +39,33 @@ public class FoodDiaryService {
     private static final Logger log = LoggerFactory.getLogger(FoodDiaryService.class);
 
     /** Entry plus the day's plan state after the change ({@code null} = no plan for the date). */
-    public record EntryResult(FoodEntry entry, Boolean recoveryRequired) {
-    }
+    public record EntryResult(FoodEntry entry, Boolean recoveryRequired) {}
 
-    public record Summary(LocalDate date, DayTotals consumed, Optional<Targets> target) {
-    }
+    public record Summary(LocalDate date, DayTotals consumed, Optional<Targets> target) {}
 
     /** Values of a new entry as confirmed by the user. */
-    public record NewEntry(LocalDate date, String mealSlot, String inputSource, Long foodId, UUID planItemKey,
-                           String foodName, BigDecimal portionG, BigDecimal kcal, BigDecimal proteinG, BigDecimal fatG,
-                           BigDecimal carbsG) {
-    }
+    public record NewEntry(
+            LocalDate date,
+            String mealSlot,
+            String inputSource,
+            Long foodId,
+            UUID planItemKey,
+            String foodName,
+            BigDecimal portionG,
+            BigDecimal kcal,
+            BigDecimal proteinG,
+            BigDecimal fatG,
+            BigDecimal carbsG) {}
 
     /** Fields of a correction; {@code null} = unchanged. */
-    public record Correction(String mealSlot, String foodName, BigDecimal portionG, BigDecimal kcal, BigDecimal proteinG,
-                             BigDecimal fatG, BigDecimal carbsG) {
-    }
+    public record Correction(
+            String mealSlot,
+            String foodName,
+            BigDecimal portionG,
+            BigDecimal kcal,
+            BigDecimal proteinG,
+            BigDecimal fatG,
+            BigDecimal carbsG) {}
 
     private final FoodEntryRepository entries;
     private final DailyNutritionView totals;
@@ -65,8 +75,14 @@ public class FoodDiaryService {
     private final ProfileLookup profiles;
     private final EntityManager entityManager;
 
-    public FoodDiaryService(FoodEntryRepository entries, DailyNutritionView totals, CatalogRepository catalog,
-                            ReferenceCodes codes, PlanReferences plans, ProfileLookup profiles, EntityManager entityManager) {
+    public FoodDiaryService(
+            FoodEntryRepository entries,
+            DailyNutritionView totals,
+            CatalogRepository catalog,
+            ReferenceCodes codes,
+            PlanReferences plans,
+            ProfileLookup profiles,
+            EntityManager entityManager) {
         this.entries = entries;
         this.totals = totals;
         this.catalog = catalog;
@@ -84,8 +100,8 @@ public class FoodDiaryService {
     @Transactional(readOnly = true)
     public List<FoodEntry> recent(UUID userId, int limit) {
         List<UUID> ids = entries.findRecentIds(userId, limit);
-        Map<UUID, FoodEntry> byId = entries.findAllById(ids).stream()
-                .collect(Collectors.toMap(FoodEntry::getId, Function.identity()));
+        Map<UUID, FoodEntry> byId =
+                entries.findAllById(ids).stream().collect(Collectors.toMap(FoodEntry::getId, Function.identity()));
         return ids.stream().map(byId::get).toList();
     }
 
@@ -103,10 +119,24 @@ public class FoodDiaryService {
         if (!errors.isEmpty()) {
             throw ApiException.validation(errors);
         }
-        UUID planItemId = e.planItemKey() == null ? null
-                : plans.resolveActiveItem(userId, e.planItemKey(), e.date(), ItemType.MEAL, "planItemKey").planItemId();
-        FoodEntry entry = persist(new FoodEntry(userId, e.date(), e.mealSlot(), InputSource.valueOf(e.inputSource()),
-                e.foodId(), null, planItemId, e.foodName().trim(), e.portionG(), e.kcal(), e.proteinG(), e.fatG(), e.carbsG()));
+        UUID planItemId = e.planItemKey() == null
+                ? null
+                : plans.resolveActiveItem(userId, e.planItemKey(), e.date(), ItemType.MEAL, "planItemKey")
+                        .planItemId();
+        FoodEntry entry = persist(new FoodEntry(
+                userId,
+                e.date(),
+                e.mealSlot(),
+                InputSource.valueOf(e.inputSource()),
+                e.foodId(),
+                null,
+                planItemId,
+                e.foodName().trim(),
+                e.portionG(),
+                e.kcal(),
+                e.proteinG(),
+                e.fatG(),
+                e.carbsG()));
         log.info("Food entry created userId={} entryId={} linkedToPlan={}", userId, entry.getId(), planItemId != null);
         return result(entry);
     }
@@ -120,8 +150,14 @@ public class FoodDiaryService {
         if (!errors.isEmpty()) {
             throw ApiException.validation(errors);
         }
-        entry.correct(c.mealSlot(), c.foodName() == null ? null : c.foodName().trim(), c.portionG(), c.kcal(),
-                c.proteinG(), c.fatG(), c.carbsG());
+        entry.correct(
+                c.mealSlot(),
+                c.foodName() == null ? null : c.foodName().trim(),
+                c.portionG(),
+                c.kcal(),
+                c.proteinG(),
+                c.fatG(),
+                c.carbsG());
         entries.flush();
         entityManager.refresh(entry);
         log.info("Food entry corrected userId={} entryId={}", userId, entryId);
@@ -159,6 +195,8 @@ public class FoodDiaryService {
     }
 
     EntryResult result(FoodEntry entry) {
-        return new EntryResult(entry, plans.recoveryRequired(entry.getUserId(), entry.getDate()).orElse(null));
+        return new EntryResult(
+                entry,
+                plans.recoveryRequired(entry.getUserId(), entry.getDate()).orElse(null));
     }
 }

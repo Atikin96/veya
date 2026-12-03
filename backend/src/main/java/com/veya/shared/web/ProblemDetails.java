@@ -1,20 +1,18 @@
 package com.veya.shared.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 
-import java.net.URI;
-import java.util.List;
-import java.util.Map;
-
 /** Builds RFC 9457 Problem Details in the VEYA format ({@code type}, {@code title}, {@code status}, {@code code}, ...). */
 public final class ProblemDetails {
 
-    private ProblemDetails() {
-    }
+    private ProblemDetails() {}
 
     public static ProblemDetail of(ErrorCode code, HttpStatusCode status, String detail, String instance) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
@@ -48,7 +46,9 @@ public final class ProblemDetails {
     }
 
     public static ResponseEntity<Object> response(ProblemDetail problem) {
-        return ResponseEntity.status(problem.getStatus()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+        return ResponseEntity.status(problem.getStatus())
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 
     /** Request path without the query string - never echoes query values (they may be personal). */

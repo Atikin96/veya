@@ -1,14 +1,13 @@
 package com.veya.activity.infrastructure;
 
 import com.veya.shared.persistence.SqlLike;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
-
 import java.math.BigDecimal;
 import java.sql.Array;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
 
 /**
  * Exercise catalogue listing (US-12). JDBC because it aggregates the required equipment into an array per exercise
@@ -17,8 +16,7 @@ import java.util.List;
 @Repository
 public class ExerciseCatalog {
 
-    public record ExerciseRow(long exerciseId, String name, BigDecimal metValue, List<String> requiredEquipment) {
-    }
+    public record ExerciseRow(long exerciseId, String name, BigDecimal metValue, List<String> requiredEquipment) {}
 
     private final JdbcClient jdbc;
 
@@ -28,7 +26,8 @@ public class ExerciseCatalog {
 
     public List<ExerciseRow> exercises(String text, int limit) {
         String escaped = SqlLike.escape(text);
-        return jdbc.sql("""
+        return jdbc.sql(
+                        """
                         SELECT e.id, e.name, e.met_value,
                                ARRAY(SELECT ee.equipment_code::text FROM exercise_equipment ee
                                      WHERE ee.exercise_id = e.id ORDER BY ee.equipment_code) AS equipment
@@ -36,15 +35,21 @@ public class ExerciseCatalog {
                         WHERE CAST(:text AS varchar) IS NULL OR lower(e.name) LIKE '%' || :text || '%'
                         ORDER BY lower(e.name), e.id
                         LIMIT :limit""")
-                .param("text", escaped).param("limit", limit)
-                .query((rs, n) -> new ExerciseRow(rs.getLong("id"), rs.getString("name"), rs.getBigDecimal("met_value"),
+                .param("text", escaped)
+                .param("limit", limit)
+                .query((rs, n) -> new ExerciseRow(
+                        rs.getLong("id"),
+                        rs.getString("name"),
+                        rs.getBigDecimal("met_value"),
                         strings(rs.getArray("equipment"))))
                 .list();
     }
 
     public boolean exists(long exerciseId) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM exercise WHERE id = :id)").param("id", exerciseId)
-                .query(Boolean.class).single();
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM exercise WHERE id = :id)")
+                .param("id", exerciseId)
+                .query(Boolean.class)
+                .single();
     }
 
     private static List<String> strings(Array array) throws SQLException {

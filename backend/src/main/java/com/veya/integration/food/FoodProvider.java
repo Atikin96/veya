@@ -11,9 +11,13 @@ import java.util.List;
 public interface FoodProvider {
 
     /** A normalized provider product. {@code externalRef} is the provider's stable id (e.g. barcode). */
-    record ProviderFood(String externalRef, String name, BigDecimal kcalPer100g, BigDecimal proteinPer100g,
-                        BigDecimal fatPer100g, BigDecimal carbsPer100g) {
-    }
+    record ProviderFood(
+            String externalRef,
+            String name,
+            BigDecimal kcalPer100g,
+            BigDecimal proteinPer100g,
+            BigDecimal fatPer100g,
+            BigDecimal carbsPer100g) {}
 
     boolean enabled();
 

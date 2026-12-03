@@ -1,5 +1,8 @@
 package com.veya.recovery.domain;
 
+import static com.veya.planning.api.Fixtures.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.veya.planning.api.Alternatives.ReasonCategory;
 import com.veya.planning.api.HardConstraints.CatalogMeal;
 import com.veya.planning.api.HardConstraints.ViolationType;
@@ -9,19 +12,15 @@ import com.veya.recovery.domain.RecoveryEngine.Change;
 import com.veya.recovery.domain.RecoveryEngine.ChangeType;
 import com.veya.recovery.domain.RecoveryEngine.Input;
 import com.veya.recovery.domain.RecoveryEngine.Result;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-
-import static com.veya.planning.api.Fixtures.*;
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Scenario tests of the recovery engine with fixed data (KPI-1, KPI-3): every expected value was computed by hand
@@ -39,11 +38,12 @@ class RecoveryEngineTest {
     private final PlanItemView salmonDinner = mealItem(SALMON, "DINNER", "19:30", "PLANNED");
 
     @Test
-    @DisplayName("A (UC-01): lunch +250 kcal, run skipped, fish unavailable -> dinner replaced (INGREDIENT), workout added")
+    @DisplayName(
+            "A (UC-01): lunch +250 kcal, run skipped, fish unavailable -> dinner replaced (INGREDIENT), workout added")
     void ucOneScenario() {
         PlanView plan = plan(true, breakfast, lunch, run, salmonDinner);
-        Result r = RecoveryEngine.propose(new Input(plan, day(40, Set.of(), Set.of("FISH"), Set.of()), MEALS, EXERCISES, TARGET,
-                new BigDecimal("1306.3")));
+        Result r = RecoveryEngine.propose(new Input(
+                plan, day(40, Set.of(), Set.of("FISH"), Set.of()), MEALS, EXERCISES, TARGET, new BigDecimal("1306.3")));
 
         assertThat(r.feasible()).isTrue();
         assertThat(r.changes()).hasSize(2);
@@ -70,17 +70,23 @@ class RecoveryEngineTest {
     void frozenItemsUntouched() {
         PlanItemView eatenSalmon = mealItem(SALMON, "LUNCH", "13:00", "COMPLETED");
         PlanItemView tofu = mealItem(TOFU, "DINNER", "19:30", "PLANNED");
-        Result r = RecoveryEngine.propose(new Input(plan(true, breakfast, eatenSalmon, run, tofu),
-                day(60, Set.of(), Set.of("FISH"), Set.of()), MEALS, EXERCISES, TARGET, new BigDecimal("1300")));
+        Result r = RecoveryEngine.propose(new Input(
+                plan(true, breakfast, eatenSalmon, run, tofu),
+                day(60, Set.of(), Set.of("FISH"), Set.of()),
+                MEALS,
+                EXERCISES,
+                TARGET,
+                new BigDecimal("1300")));
         assertThat(r.changes()).noneMatch(c -> c.target() != null && !c.target().isPlanned());
     }
 
     @Test
-    @DisplayName("C: over-eating -> the dinner is replaced by a lighter one only if it beats the change penalty (NUTRITION)")
+    @DisplayName(
+            "C: over-eating -> the dinner is replaced by a lighter one only if it beats the change penalty (NUTRITION)")
     void overEating() {
         PlanItemView tofu = mealItem(TOFU, "DINNER", "19:30", "PLANNED");
-        Result r = RecoveryEngine.propose(new Input(plan(true, breakfast, lunch, tofu), unrestricted(), MEALS, EXERCISES, TARGET,
-                new BigDecimal("1700")));
+        Result r = RecoveryEngine.propose(new Input(
+                plan(true, breakfast, lunch, tofu), unrestricted(), MEALS, EXERCISES, TARGET, new BigDecimal("1700")));
         assertThat(r.changes()).singleElement().satisfies(c -> {
             assertThat(c.newMeal()).isEqualTo(BUCKWHEAT);
             assertThat(c.reason().category()).isEqualTo(ReasonCategory.NUTRITION);
@@ -89,11 +95,12 @@ class RecoveryEngineTest {
     }
 
     @Test
-    @DisplayName("B: if the current remaining plan is already the best feasible option -> no-solution (no empty proposal)")
+    @DisplayName(
+            "B: if the current remaining plan is already the best feasible option -> no-solution (no empty proposal)")
     void nothingToImprove() {
         PlanItemView tofu = mealItem(TOFU, "DINNER", "19:30", "PLANNED");
-        Result r = RecoveryEngine.propose(new Input(plan(true, breakfast, lunch, tofu), unrestricted(), MEALS, EXERCISES, TARGET,
-                new BigDecimal("1300")));
+        Result r = RecoveryEngine.propose(new Input(
+                plan(true, breakfast, lunch, tofu), unrestricted(), MEALS, EXERCISES, TARGET, new BigDecimal("1300")));
         assertThat(r.feasible()).isFalse();
         assertThat(r.blocking()).singleElement().satisfies(b -> {
             assertThat(b.type()).isEqualTo(ViolationType.NUTRITION_TARGET);
@@ -104,31 +111,47 @@ class RecoveryEngineTest {
     @Test
     @DisplayName("D (US-19): a remaining meal without any compliant candidate -> blocking constraint for that item")
     void noCandidate() {
-        Result r = RecoveryEngine.propose(new Input(plan(true, breakfast, lunch, salmonDinner), day(10, null, Set.of(), Set.of()),
-                MEALS, EXERCISES, TARGET, new BigDecimal("1300")));
+        Result r = RecoveryEngine.propose(new Input(
+                plan(true, breakfast, lunch, salmonDinner),
+                day(10, null, Set.of(), Set.of()),
+                MEALS,
+                EXERCISES,
+                TARGET,
+                new BigDecimal("1300")));
         assertThat(r.feasible()).isFalse();
         assertThat(r.changes()).isEmpty();
         assertThat(r.blocking()).singleElement().satisfies(b -> {
             assertThat(b.type()).isEqualTo(ViolationType.TIME);
             assertThat(b.itemKey()).isEqualTo(salmonDinner.itemKey());
         });
-        assertThat(r.totals().remainingPlannedKcalAfter()).isEqualByComparingTo(r.totals().remainingPlannedKcalBefore());
+        assertThat(r.totals().remainingPlannedKcalAfter())
+                .isEqualByComparingTo(r.totals().remainingPlannedKcalBefore());
     }
 
     @Test
     @DisplayName("E: an infeasible remaining workout is replaced (EQUIPMENT) or removed when no alternative exists")
     void infeasibleWorkout() {
         PlanItemView lifting = workoutItem(DUMBBELLS, "17:00", 45, "PLANNED");
-        Result replaced = RecoveryEngine.propose(new Input(plan(true, breakfast, lifting), day(60, Set.of(), Set.of(), Set.of()),
-                MEALS, EXERCISES, TARGET, new BigDecimal("426.4")));
+        Result replaced = RecoveryEngine.propose(new Input(
+                plan(true, breakfast, lifting),
+                day(60, Set.of(), Set.of(), Set.of()),
+                MEALS,
+                EXERCISES,
+                TARGET,
+                new BigDecimal("426.4")));
         assertThat(replaced.changes()).singleElement().satisfies(c -> {
             assertThat(c.type()).isEqualTo(ChangeType.REPLACE);
             assertThat(c.newExercise()).isEqualTo(WALK); // 4.3 x 45 = 193.5 is closest to 5.0 x 45 = 225
             assertThat(c.reason().category()).isEqualTo(ReasonCategory.EQUIPMENT);
         });
 
-        Result removed = RecoveryEngine.propose(new Input(plan(true, breakfast, lifting), day(60, Set.of(), Set.of(), Set.of()),
-                MEALS, List.of(DUMBBELLS), TARGET, new BigDecimal("426.4")));
+        Result removed = RecoveryEngine.propose(new Input(
+                plan(true, breakfast, lifting),
+                day(60, Set.of(), Set.of(), Set.of()),
+                MEALS,
+                List.of(DUMBBELLS),
+                TARGET,
+                new BigDecimal("426.4")));
         assertThat(removed.changes()).singleElement().satisfies(c -> {
             assertThat(c.type()).isEqualTo(ChangeType.REMOVE);
             assertThat(c.newExercise()).isNull();
@@ -139,8 +162,13 @@ class RecoveryEngineTest {
     @Test
     @DisplayName("Without a profile target the remaining target is the remaining planned energy")
     void noTarget() {
-        Result r = RecoveryEngine.propose(new Input(plan(true, breakfast, lunch, run, salmonDinner),
-                day(40, Set.of(), Set.of("FISH"), Set.of()), MEALS, EXERCISES, null, new BigDecimal("1306.3")));
+        Result r = RecoveryEngine.propose(new Input(
+                plan(true, breakfast, lunch, run, salmonDinner),
+                day(40, Set.of(), Set.of("FISH"), Set.of()),
+                MEALS,
+                EXERCISES,
+                null,
+                new BigDecimal("1306.3")));
         assertThat(r.feasible()).isTrue();
         assertThat(r.changes().get(0).newMeal()).isEqualTo(TOFU); // 565.4 is closest to the planned 560.5
         assertThat(r.totals().targetKcal()).isNull();
@@ -160,8 +188,10 @@ class RecoveryEngineTest {
         List<List<CatalogMeal>> candidates = new ArrayList<>();
         items.forEach(i -> candidates.add(lunches.subList(0, 8)));
         assertThat(RecoveryEngine.bestCombination(items, candidates, new BigDecimal("1800")))
-                .hasSize(6).allMatch(m -> m.equals(lunches.get(0)));
-        assertThat(RecoveryEngine.bestCombination(List.of(), List.of(), BigDecimal.ONE)).isEmpty();
+                .hasSize(6)
+                .allMatch(m -> m.equals(lunches.get(0)));
+        assertThat(RecoveryEngine.bestCombination(List.of(), List.of(), BigDecimal.ONE))
+                .isEmpty();
     }
 
     @ParameterizedTest
@@ -175,8 +205,10 @@ class RecoveryEngineTest {
     @DisplayName("Same input, same proposal (determinism)")
     void deterministic() {
         PlanView plan = plan(true, breakfast, lunch, run, salmonDinner);
-        Input in = new Input(plan, day(40, Set.of(), Set.of("FISH"), Set.of()), MEALS, EXERCISES, TARGET, new BigDecimal("1306.3"));
+        Input in = new Input(
+                plan, day(40, Set.of(), Set.of("FISH"), Set.of()), MEALS, EXERCISES, TARGET, new BigDecimal("1306.3"));
         assertThat(RecoveryEngine.propose(in)).isEqualTo(RecoveryEngine.propose(in));
-        assertThat(RecoveryEngine.targetKey(RecoveryEngine.propose(in).changes().get(0))).isEqualTo(salmonDinner.itemKey());
+        assertThat(RecoveryEngine.targetKey(RecoveryEngine.propose(in).changes().get(0)))
+                .isEqualTo(salmonDinner.itemKey());
     }
 }

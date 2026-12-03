@@ -16,16 +16,15 @@ import com.veya.shared.persistence.DatabaseErrors;
 import com.veya.shared.web.ApiException;
 import com.veya.shared.web.BlockingConstraint;
 import com.veya.shared.web.ErrorCode;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 /**
  * Dynamic Plan Recovery use cases (US-16 to US-19, UC-01). The active plan changes only through an explicit,
@@ -37,11 +36,9 @@ public class RecoveryService {
 
     private static final Logger log = LoggerFactory.getLogger(RecoveryService.class);
 
-    public record Proposal(ProposalRow header, List<ChangeRow> changes, Totals totals) {
-    }
+    public record Proposal(ProposalRow header, List<ChangeRow> changes, Totals totals) {}
 
-    public record Decision(UUID proposalId, String decision, java.time.Instant decidedAt, PlanView plan) {
-    }
+    public record Decision(UUID proposalId, String decision, java.time.Instant decidedAt, PlanView plan) {}
 
     private final PlanQueries plans;
     private final ProfileLookup profiles;
@@ -63,15 +60,28 @@ public class RecoveryService {
         if (!plan.recoveryRequired()) {
             throw new ApiException(ErrorCode.RECOVERY_NOT_REQUIRED, "No significant deviation is open for this plan.");
         }
-        Result result = RecoveryEngine.propose(new Input(plan, plans.conditions(userId, plan.date()), plans.meals(),
-                plans.exercises(), profiles.targets(userId).map(Targets::kcal).orElse(null),
+        Result result = RecoveryEngine.propose(new Input(
+                plan,
+                plans.conditions(userId, plan.date()),
+                plans.meals(),
+                plans.exercises(),
+                profiles.targets(userId).map(Targets::kcal).orElse(null),
                 plans.consumedKcal(userId, plan.date())));
         if (!result.feasible()) {
-            log.info("Recovery not feasible userId={} planId={} blocking={}", userId, planId, result.blocking().size());
-            throw new ApiException(ErrorCode.RECOVERY_NOT_FEASIBLE,
-                    "No combination of remaining meals and workouts satisfies your constraints.", List.of(),
-                    Map.of("blockingConstraints", result.blocking().stream()
-                            .map(b -> new BlockingConstraint(b.type().name(), b.message(), b.itemKey())).toList()));
+            log.info(
+                    "Recovery not feasible userId={} planId={} blocking={}",
+                    userId,
+                    planId,
+                    result.blocking().size());
+            throw new ApiException(
+                    ErrorCode.RECOVERY_NOT_FEASIBLE,
+                    "No combination of remaining meals and workouts satisfies your constraints.",
+                    List.of(),
+                    Map.of(
+                            "blockingConstraints",
+                            result.blocking().stream()
+                                    .map(b -> new BlockingConstraint(b.type().name(), b.message(), b.itemKey()))
+                                    .toList()));
         }
         UUID proposalId;
         try {
@@ -82,8 +92,13 @@ public class RecoveryService {
             }
             throw ex;
         }
-        log.info("Recovery proposal created userId={} planId={} proposalId={} baseVersion={} changes={}", userId, planId,
-                proposalId, plan.activeVersion(), result.changes().size());
+        log.info(
+                "Recovery proposal created userId={} planId={} proposalId={} baseVersion={} changes={}",
+                userId,
+                planId,
+                proposalId,
+                plan.activeVersion(),
+                result.changes().size());
         return read(proposalId);
     }
 
@@ -100,8 +115,9 @@ public class RecoveryService {
     @Transactional
     public Decision decide(UUID userId, UUID proposalId, String decision, int baseVersion) {
         if ("EDIT".equals(decision)) {
-            throw new ApiException(ErrorCode.INVALID_EDIT, "EDIT is not available yet: its meaning is an open question (Q12). "
-                    + "Use ACCEPT or REJECT.");
+            throw new ApiException(
+                    ErrorCode.INVALID_EDIT,
+                    "EDIT is not available yet: its meaning is an open question (Q12). " + "Use ACCEPT or REJECT.");
         }
         ProposalRow proposal = owned(userId, proposalId);
         if (repository.decision(proposalId).isPresent()) {
@@ -116,13 +132,18 @@ public class RecoveryService {
             ApiException mapped = DatabaseErrors.toApiException(ex);
             if (mapped != null && mapped.code() == ErrorCode.STALE_PLAN_VERSION) {
                 throw mapped.getMessage() != null && mapped.getMessage().contains("already decided")
-                        ? alreadyDecided() : stale(baseVersion, baseVersion + 1);
+                        ? alreadyDecided()
+                        : stale(baseVersion, baseVersion + 1);
             }
             throw ex;
         }
         DecisionRow row = repository.decision(proposalId).orElseThrow();
         PlanView plan = plans.ownedPlan(userId, proposal.planId());
-        log.info("Recovery decision userId={} proposalId={} decision={} activeVersion={}", userId, proposalId, decision,
+        log.info(
+                "Recovery decision userId={} proposalId={} decision={} activeVersion={}",
+                userId,
+                proposalId,
+                decision,
                 plan.activeVersion());
         return new Decision(proposalId, row.decision(), row.decidedAt(), plan);
     }
@@ -132,7 +153,9 @@ public class RecoveryService {
         List<ChangeRow> changes = repository.changes(proposalId);
         BigDecimal before = repository.remainingMealKcal(header.planId(), header.baseVersion());
         BigDecimal after = remainingAfter(before, changes);
-        BigDecimal consumed = plans.consumedKcal(header.userId(), plans.ownedPlan(header.userId(), header.planId()).date());
+        BigDecimal consumed = plans.consumedKcal(
+                header.userId(),
+                plans.ownedPlan(header.userId(), header.planId()).date());
         BigDecimal target = profiles.targets(header.userId()).map(Targets::kcal).orElse(null);
         return new Proposal(header, changes, new Totals(target, consumed, before, after, consumed.add(after)));
     }
@@ -165,7 +188,10 @@ public class RecoveryService {
     }
 
     private static ApiException stale(int baseVersion, int currentVersion) {
-        return new ApiException(ErrorCode.STALE_PLAN_VERSION, "Stale baseVersion " + baseVersion + ": active plan version is "
-                + currentVersion + ".", List.of(), Map.of("currentVersion", currentVersion));
+        return new ApiException(
+                ErrorCode.STALE_PLAN_VERSION,
+                "Stale baseVersion " + baseVersion + ": active plan version is " + currentVersion + ".",
+                List.of(),
+                Map.of("currentVersion", currentVersion));
     }
 }

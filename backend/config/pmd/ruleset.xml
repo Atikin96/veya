@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<ruleset name="VEYA"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+    <description>
+        VEYA static-analysis rules (Stage 4 quality gate): the complete PMD "best practices" and "error prone"
+        categories plus selected rules, minus the exclusions below (each with its reason). Every remaining violation
+        fails the build. Single intentional deviations are suppressed in the code with "// NOPMD - reason".
+    </description>
+
+    <rule ref="category/java/bestpractices.xml">
+        <!-- SLF4J placeholders are already lazy; guards would only add noise -->
+        <exclude name="GuardLogStatement"/>
+        <!-- database/parse exceptions are deliberately mapped to RFC 9457 problems without leaking their cause
+             (NFR-14, LEG-5); they are logged by GlobalExceptionHandler -->
+        <exclude name="PreserveStackTrace"/>
+    </rule>
+    <rule ref="category/java/errorprone.xml">
+        <!-- small domain limits (0, 1, 100 kcal ...) are clearer inline than as constants -->
+        <exclude name="AvoidLiteralsInIfCondition"/>
+        <!-- record-style accessors (field "name", method "name()") are the project convention -->
+        <exclude name="AvoidFieldNameMatchingMethodName"/>
+        <!-- no class is Java-serialized (consistent with javac -Xlint:-serial) -->
+        <exclude name="MissingSerialVersionUID"/>
+        <!-- repeated SQL fragments and error-code strings are deliberate -->
+        <exclude name="AvoidDuplicateLiterals"/>
+        <!-- null-preserving conversions (Integer -> Short) of optional columns -->
+        <exclude name="NullAssignment"/>
+        <!-- holder classes of nested DTO records -->
+        <exclude name="MissingStaticMethodInNonInstantiatableClass"/>
+    </rule>
+    <rule ref="category/java/multithreading.xml/DoubleCheckedLocking"/>
+    <rule ref="category/java/performance.xml/BigIntegerInstantiation"/>
+    <rule ref="category/java/codestyle.xml/UnnecessaryImport"/>
+    <rule ref="category/java/codestyle.xml/UnnecessaryFullyQualifiedName"/>
+    <rule ref="category/java/design.xml/SimplifyBooleanReturns"/>
+    <rule ref="category/java/design.xml/SingularField"/>
+</ruleset>

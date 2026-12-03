@@ -2,6 +2,10 @@ package com.veya.identity.infrastructure.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.veya.identity.infrastructure.UserRepository;
+import java.util.List;
+import java.util.UUID;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,11 +36,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-import java.util.List;
-import java.util.UUID;
-
 /**
  * Stateless JWT bearer authentication (BA §2.4; US-01, US-30, NFR-08). Public: health probes, the OpenAPI document,
  * registration, sign-in and the consent documents needed before sign-up. Everything else requires a valid token
@@ -47,25 +46,31 @@ import java.util.UUID;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http, ProblemAuthenticationEntryPoint problems,
-                                    Converter<Jwt, AbstractAuthenticationToken> accountConverter) throws Exception {
-        http
-                .csrf(AbstractHttpConfigurer::disable) // bearer tokens in a header, no cookies -> no CSRF exposure
-                .cors(cors -> { })
+    SecurityFilterChain apiSecurity(
+            HttpSecurity http,
+            ProblemAuthenticationEntryPoint problems,
+            Converter<Jwt, AbstractAuthenticationToken> accountConverter)
+            throws Exception {
+        http.csrf(AbstractHttpConfigurer::disable) // bearer tokens in a header, no cookies -> no CSRF exposure
+                .cors(cors -> {})
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**").authenticated()
-                        .requestMatchers("/actuator/**", "/v3/api-docs", "/error").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/consent-documents").permitAll()
-                        .anyRequest().authenticated())
-                .oauth2ResourceServer(oauth -> oauth
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(accountConverter))
+                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.OPTIONS, "/**")
+                        .permitAll()
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**")
+                        .authenticated()
+                        .requestMatchers("/actuator/**", "/v3/api-docs", "/error")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/consent-documents")
+                        .permitAll()
+                        .anyRequest()
+                        .authenticated())
+                .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(accountConverter))
                         .authenticationEntryPoint(problems)
                         .accessDeniedHandler(problems))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(problems).accessDeniedHandler(problems));
@@ -79,7 +84,9 @@ public class SecurityConfig {
 
     @Bean
     JwtDecoder jwtDecoder(SecretKey key, SecurityProperties properties) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
         OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(properties.jwtIssuer()),
                 new JwtClaimValidator<String>(JwtClaimNames.SUB, SecurityConfig::isUuid));
@@ -115,9 +122,15 @@ public class SecurityConfig {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(properties.corsAllowedOrigins());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT,
+        cors.setAllowedHeaders(List.of(
+                HttpHeaders.AUTHORIZATION,
+                HttpHeaders.CONTENT_TYPE,
+                HttpHeaders.ACCEPT,
                 com.veya.shared.web.RequestIdFilter.HEADER));
-        cors.setExposedHeaders(List.of(HttpHeaders.LOCATION, HttpHeaders.CONTENT_DISPOSITION, HttpHeaders.WWW_AUTHENTICATE,
+        cors.setExposedHeaders(List.of(
+                HttpHeaders.LOCATION,
+                HttpHeaders.CONTENT_DISPOSITION,
+                HttpHeaders.WWW_AUTHENTICATE,
                 com.veya.shared.web.RequestIdFilter.HEADER));
         cors.setAllowCredentials(false);
         cors.setMaxAge(3600L);

@@ -8,14 +8,13 @@ import com.veya.nutrition.infrastructure.CatalogRepository;
 import com.veya.nutrition.infrastructure.CatalogRepository.FoodRow;
 import com.veya.shared.web.ApiException;
 import com.veya.shared.web.ErrorCode;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * US-05 / US-31 food search with the provider fallback of the contract (AQ-7 PROPOSED, R1):
@@ -32,8 +31,7 @@ public class FoodSearchService {
 
     private static final Logger log = LoggerFactory.getLogger(FoodSearchService.class);
 
-    public record Result(String providerStatus, List<FoodRow> items, String attribution) {
-    }
+    public record Result(String providerStatus, List<FoodRow> items, String attribution) {}
 
     private final CatalogRepository catalog;
     private final FoodProvider provider;
@@ -61,12 +59,16 @@ public class FoodSearchService {
         } catch (ProviderTimeoutException ex) {
             log.warn("Food provider timed out; local results={}", local.size());
             if (local.isEmpty()) {
-                throw providerError(ErrorCode.PROVIDER_TIMEOUT, "The food provider did not answer in time. Retry or enter the food manually.");
+                throw providerError(
+                        ErrorCode.PROVIDER_TIMEOUT,
+                        "The food provider did not answer in time. Retry or enter the food manually.");
             }
         } catch (ProviderUnavailableException ex) {
             log.warn("Food provider unavailable ({}); local results={}", ex.getMessage(), local.size());
             if (local.isEmpty()) {
-                throw providerError(ErrorCode.PROVIDER_UNAVAILABLE, "The food provider is not available. You can enter the food manually.");
+                throw providerError(
+                        ErrorCode.PROVIDER_UNAVAILABLE,
+                        "The food provider is not available. You can enter the food manually.");
             }
         }
         return new Result("UNAVAILABLE", local, provider.attribution());

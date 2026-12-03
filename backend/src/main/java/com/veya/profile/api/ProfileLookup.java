@@ -10,13 +10,14 @@ import java.util.UUID;
 public interface ProfileLookup {
 
     /** Daily targets entered by the user (US-02; not calculated). */
-    record Targets(BigDecimal kcal, BigDecimal proteinG, BigDecimal fatG, BigDecimal carbsG) {
-    }
+    record Targets(BigDecimal kcal, BigDecimal proteinG, BigDecimal fatG, BigDecimal carbsG) {}
 
     /** Saved planning constraints of a day (US-03). */
-    record DayConstraintsView(Integer availableTimeMin, List<String> availableEquipment, List<String> availableIngredients,
-                              List<String> excludedIngredients) {
-    }
+    record DayConstraintsView(
+            Integer availableTimeMin,
+            List<String> availableEquipment,
+            List<String> availableIngredients,
+            List<String> excludedIngredients) {}
 
     boolean hasProfile(UUID userId);
 

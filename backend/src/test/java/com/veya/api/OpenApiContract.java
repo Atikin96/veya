@@ -10,7 +10,6 @@ import com.networknt.schema.SchemaValidatorsConfig;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
 import com.veya.VeyaTestDatabase;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
@@ -31,12 +30,15 @@ public final class OpenApiContract {
 
     private final JsonNode spec;
     private final JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
-    private final SchemaValidatorsConfig config = SchemaValidatorsConfig.builder().formatAssertionsEnabled(true).build();
+    private final SchemaValidatorsConfig config =
+            SchemaValidatorsConfig.builder().formatAssertionsEnabled(true).build();
     private final Map<String, JsonSchema> cache = new ConcurrentHashMap<>();
 
     private OpenApiContract() {
         try {
-            spec = new YAMLMapper().readTree(VeyaTestDatabase.repositoryFile("docs/api/openapi.yaml").toFile());
+            spec = new YAMLMapper()
+                    .readTree(VeyaTestDatabase.repositoryFile("docs/api/openapi.yaml")
+                            .toFile());
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }
@@ -61,7 +63,8 @@ public final class OpenApiContract {
     /** @return validation problems (empty = the response matches the contract). */
     public List<String> check(String method, String pathTemplate, int status, String contentType, String body) {
         List<String> problems = new ArrayList<>();
-        JsonNode response = resolve(operation(method, pathTemplate).path("responses").path(String.valueOf(status)));
+        JsonNode response =
+                resolve(operation(method, pathTemplate).path("responses").path(String.valueOf(status)));
         if (response.isMissingNode()) {
             problems.add("status " + status + " is not documented for " + method + " " + pathTemplate);
             return problems;
@@ -96,11 +99,12 @@ public final class OpenApiContract {
     }
 
     private JsonNode resolve(JsonNode node) {
-        while (node.has("$ref")) {
-            String ref = node.get("$ref").asText();
-            node = spec.at(ref.substring(1));
+        JsonNode resolved = node;
+        while (resolved.has("$ref")) {
+            String ref = resolved.get("$ref").asText();
+            resolved = spec.at(ref.substring(1));
         }
-        return node;
+        return resolved;
     }
 
     private static String names(JsonNode node) {

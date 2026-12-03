@@ -3,9 +3,9 @@ package com.veya.planning.api;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.Map;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -23,14 +23,27 @@ import java.util.TreeSet;
  */
 public final class HardConstraints {
 
-    public enum ViolationType { TIME, EQUIPMENT, INGREDIENT, FOOD_EXCLUSION, NUTRITION_TARGET }
-
-    public record Violation(ViolationType type, String message) {
+    public enum ViolationType {
+        TIME,
+        EQUIPMENT,
+        INGREDIENT,
+        FOOD_EXCLUSION,
+        NUTRITION_TARGET
     }
 
+    public record Violation(ViolationType type, String message) {}
+
     /** Catalogue meal with nutrition derived from its components (view v_meal_nutrition). */
-    public record CatalogMeal(long id, String name, String mealSlot, int prepTimeMin, BigDecimal kcal, BigDecimal proteinG,
-                              BigDecimal fatG, BigDecimal carbsG, Set<String> ingredients) {
+    public record CatalogMeal(
+            long id,
+            String name,
+            String mealSlot,
+            int prepTimeMin,
+            BigDecimal kcal,
+            BigDecimal proteinG,
+            BigDecimal fatG,
+            BigDecimal carbsG,
+            Set<String> ingredients) {
 
         /** Meals without a preferred slot fit every slot. */
         public boolean fitsSlot(String slot) {
@@ -38,40 +51,46 @@ public final class HardConstraints {
         }
     }
 
-    public record CatalogExercise(long id, String name, BigDecimal metValue, Set<String> requiredEquipment) {
-    }
+    public record CatalogExercise(long id, String name, BigDecimal metValue, Set<String> requiredEquipment) {}
 
     /**
      * Conditions of a day. {@code availableEquipment == null} means the user has not saved constraints for the day
      * (equipment unrestricted); an empty set means no equipment.
      */
-    public record DayConditions(Integer availableTimeMin, Set<String> availableEquipment, Set<String> dayExcluded,
-                                Set<String> permanentExcluded) {
+    public record DayConditions(
+            Integer availableTimeMin,
+            Set<String> availableEquipment,
+            Set<String> dayExcluded,
+            Set<String> permanentExcluded) {
 
         public static DayConditions unrestricted(Set<String> permanentExcluded) {
             return new DayConditions(null, null, Set.of(), permanentExcluded);
         }
     }
 
-    private HardConstraints() {
-    }
+    private HardConstraints() {}
 
     public static List<Violation> check(CatalogMeal meal, DayConditions day) {
         List<Violation> violations = new ArrayList<>();
         Set<String> permanent = intersection(meal.ingredients(), day.permanentExcluded());
         if (!permanent.isEmpty()) {
-            violations.add(new Violation(ViolationType.FOOD_EXCLUSION,
-                    "'" + meal.name() + "' contains " + String.join(", ", permanent) + ", which is excluded in your profile."));
+            violations.add(new Violation(
+                    ViolationType.FOOD_EXCLUSION,
+                    "'" + meal.name() + "' contains " + String.join(", ", permanent)
+                            + ", which is excluded in your profile."));
         }
         Set<String> today = intersection(meal.ingredients(), day.dayExcluded());
         today.removeAll(permanent);
         if (!today.isEmpty()) {
-            violations.add(new Violation(ViolationType.INGREDIENT,
+            violations.add(new Violation(
+                    ViolationType.INGREDIENT,
                     "'" + meal.name() + "' contains " + String.join(", ", today) + ", which is excluded today."));
         }
         if (day.availableTimeMin() != null && meal.prepTimeMin() > day.availableTimeMin()) {
-            violations.add(new Violation(ViolationType.TIME, "'" + meal.name() + "' needs " + meal.prepTimeMin()
-                    + " minutes of preparation; only " + day.availableTimeMin() + " minutes are available."));
+            violations.add(new Violation(
+                    ViolationType.TIME,
+                    "'" + meal.name() + "' needs " + meal.prepTimeMin() + " minutes of preparation; only "
+                            + day.availableTimeMin() + " minutes are available."));
         }
         return violations;
     }
@@ -82,13 +101,16 @@ public final class HardConstraints {
             Set<String> missing = new TreeSet<>(exercise.requiredEquipment());
             missing.removeAll(day.availableEquipment());
             if (!missing.isEmpty()) {
-                violations.add(new Violation(ViolationType.EQUIPMENT, "'" + exercise.name() + "' needs "
-                        + String.join(", ", missing) + ", which is not available."));
+                violations.add(new Violation(
+                        ViolationType.EQUIPMENT,
+                        "'" + exercise.name() + "' needs " + String.join(", ", missing) + ", which is not available."));
             }
         }
         if (day.availableTimeMin() != null && durationMin > day.availableTimeMin()) {
-            violations.add(new Violation(ViolationType.TIME, "'" + exercise.name() + "' takes " + durationMin
-                    + " minutes; only " + day.availableTimeMin() + " minutes are available."));
+            violations.add(new Violation(
+                    ViolationType.TIME,
+                    "'" + exercise.name() + "' takes " + durationMin + " minutes; only " + day.availableTimeMin()
+                            + " minutes are available."));
         }
         return violations;
     }
@@ -105,10 +127,13 @@ public final class HardConstraints {
                 counts.merge(v.type(), 1, Integer::sum);
             }
         }
-        ViolationType main = counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey)
+        ViolationType main = counts.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
                 .orElse(ViolationType.NUTRITION_TARGET);
         StringBuilder sb = new StringBuilder("All " + fitting.size() + " " + name + " candidates break a constraint:");
-        counts.forEach((type, n) -> sb.append(' ').append(n).append(' ').append(describe(type)).append(';'));
+        counts.forEach((type, n) ->
+                sb.append(' ').append(n).append(' ').append(describe(type)).append(';'));
         sb.setLength(sb.length() - 1);
         return new Violation(main, sb.append('.').toString());
     }

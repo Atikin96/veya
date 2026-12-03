@@ -1,5 +1,7 @@
 package com.veya;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -9,8 +11,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Starts the full application on a random port against a real PostgreSQL container
@@ -44,8 +44,11 @@ class HealthEndpointTests {
     @ParameterizedTest
     @ValueSource(strings = {"/actuator/env", "/actuator/beans", "/actuator/configprops"})
     void sensitiveActuatorEndpointsAreNotExposed(String path) {
-        HttpStatus status = restClient.get().uri(path)
-                .exchange((request, response) -> HttpStatus.valueOf(response.getStatusCode().value()));
+        HttpStatus status = restClient
+                .get()
+                .uri(path)
+                .exchange((request, response) ->
+                        HttpStatus.valueOf(response.getStatusCode().value()));
 
         assertThat(status).isEqualTo(HttpStatus.NOT_FOUND);
     }
