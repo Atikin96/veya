@@ -7,6 +7,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class VeyaApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(VeyaApplication.class, args);
+        SpringApplication.run( VeyaApplication.class,args );
     }
 }
