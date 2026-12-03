@@ -1,11 +1,15 @@
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import Nutrition from "./Nutrition";
 import userEvent from "@testing-library/user-event";
+import Nutrition from "./Nutrition";
 
 describe("Nutrition component", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it("renders the nutrition heading", () => {
     render(
       <MemoryRouter>
@@ -18,37 +22,41 @@ describe("Nutrition component", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders breakfast and dinner meals", () => {
-  render(
-    <MemoryRouter>
-      <Nutrition />
-    </MemoryRouter>,
-  );
+  it("shows an empty diary for a new account", () => {
+    render(
+      <MemoryRouter>
+        <Nutrition />
+      </MemoryRouter>,
+    );
 
-  expect(
-    screen.getByRole("heading", { name: "Breakfast" }),
-  ).toBeInTheDocument();
+    expect(
+      screen.getByText("Your food diary is empty"),
+    ).toBeInTheDocument();
 
-  expect(
-    screen.getByRole("heading", { name: "Dinner" }),
-  ).toBeInTheDocument();
-});
+    expect(
+      screen.queryByRole("heading", { name: "Breakfast" }),
+    ).not.toBeInTheDocument();
 
-it("switches to manual entry", async () => {
-  const user = userEvent.setup();
+    expect(
+      screen.queryByRole("heading", { name: "Dinner" }),
+    ).not.toBeInTheDocument();
+  });
 
-  render(
-    <MemoryRouter>
-      <Nutrition />
-    </MemoryRouter>,
-  );
+  it("switches to manual entry", async () => {
+    const user = userEvent.setup();
 
-  await user.click(
-    screen.getByRole("button", { name: "Manual entry" }),
-  );
+    render(
+      <MemoryRouter>
+        <Nutrition />
+      </MemoryRouter>,
+    );
 
-  expect(
-    screen.getByPlaceholderText("kcal"),
-  ).toBeInTheDocument();
-});
+    await user.click(
+      screen.getByRole("button", { name: "Manual entry" }),
+    );
+
+    expect(
+      screen.getByPlaceholderText("kcal"),
+    ).toBeInTheDocument();
+  });
 });

@@ -1,11 +1,15 @@
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Dashboard from "./Dashboard";
 
 describe("Dashboard component", () => {
-  it("renders the dashboard heading", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("renders the welcome screen for a new account", () => {
     render(
       <MemoryRouter>
         <Dashboard />
@@ -13,7 +17,15 @@ describe("Dashboard component", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Good afternoon, Anna" }),
+      screen.getByRole("heading", { name: /welcome to veya/i }),
     ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", { name: "Make your first day count." }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("link", { name: /add first meal/i }),
+    ).toHaveAttribute("href", "/nutrition");
   });
 });

@@ -1,13 +1,137 @@
+
 import { useState } from "react";
 import "./Settings.css";
-import { X, Plus, ShieldCheck, Sparkles, ChevronDown } from "lucide-react";
+import {
+  ShieldCheck,
+  Sparkles,
+  ChevronDown,
+} from "lucide-react";
+import {
+  getCurrentMockAccount,
+  logoutMockAccount,
+} from "../../api/mock/mock-account.storage";
+
+interface UserSettings {
+  age: string;
+  height: string;
+  currentWeight: string;
+  goal: string;
+  targetWeight: string;
+  calories: string;
+  protein: string;
+  fat: string;
+  carbs: string;
+  exclusions: string;
+  workoutTime: string;
+  dumbbells: boolean;
+  mat: boolean;
+  machines: boolean;
+  reminders: boolean;
+  newsletter: boolean;
+}
+
+const defaultSettings: UserSettings = {
+  age: "",
+  height: "",
+  currentWeight: "",
+  goal: "",
+  targetWeight: "",
+  calories: "",
+  protein: "",
+  fat: "",
+  carbs: "",
+  exclusions: "",
+  workoutTime: "",
+  dumbbells: false,
+  mat: false,
+  machines: false,
+  reminders: false,
+  newsletter: false,
+};
+
+function readSettings(accountId: string): UserSettings {
+  try {
+    const stored = localStorage.getItem(`veya.settings.v1.${accountId}`);
+    return stored
+      ? { ...defaultSettings, ...JSON.parse(stored) as Partial<UserSettings> }
+      : defaultSettings;
+  } catch {
+    return defaultSettings;
+  }
+}
 
 function Settings() {
+  const account = getCurrentMockAccount();
   const [tab, setTab] = useState("profile");
+  const [settings, setSettings] = useState<UserSettings>(() =>
+    account ? readSettings(account.id) : defaultSettings,
+  );
+  const [notice, setNotice] = useState("");
+
+  const update = <K extends keyof UserSettings>(
+    key: K,
+    value: UserSettings[K],
+  ) => {
+    setSettings((current) => ({ ...current, [key]: value }));
+    setNotice("");
+  };
+
+  const handleSave = () => {
+    if (!account) return;
+
+    localStorage.setItem(
+      `veya.settings.v1.${account.id}`,
+      JSON.stringify(settings),
+    );
+    setNotice("Your settings have been saved.");
+  };
+
   const handleSignOut = () => {
-    localStorage.removeItem("registered");
+    logoutMockAccount();
     window.location.href = "/";
   };
+
+  const registrationDate = account
+    ? new Date(account.createdAt).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "Not available";
+
+  const input = (
+    label: string,
+    key: keyof UserSettings,
+    unit?: string,
+    placeholder = "Not set",
+  ) => (
+    <div>
+      <label>{label}</label>
+      <div className="st-input-wrap">
+        <input
+          type="text"
+          value={String(settings[key])}
+          placeholder={placeholder}
+          onChange={(event) => update(key, event.target.value)}
+        />
+        {unit && <em>{unit}</em>}
+      </div>
+    </div>
+  );
+
+  if (!account) {
+    return (
+      <div className="settings">
+        <div className="st-card">
+          <h2>No account is signed in</h2>
+          <p className="st-small">
+            Sign in to view and manage your personal settings.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="settings">
       <div className="st-heading">
@@ -17,87 +141,74 @@ function Settings() {
             Your plan reflects your preferences. Every value can be changed.
           </p>
         </div>
-        <button className="st-save">Save changes</button>
+        <button className="st-save" onClick={handleSave} type="button">
+          Save changes
+        </button>
       </div>
+
+      {notice && <p className="st-small">{notice}</p>}
 
       <div className="st-tabs">
         <button
           className={tab === "profile" ? "active" : ""}
           onClick={() => setTab("profile")}
+          type="button"
         >
           Profile and goals
         </button>
         <button
           className={tab === "nutrition" ? "active" : ""}
           onClick={() => setTab("nutrition")}
+          type="button"
         >
           Nutrition
         </button>
         <button
           className={tab === "activity" ? "active" : ""}
           onClick={() => setTab("activity")}
+          type="button"
         >
           Activity
         </button>
         <button
           className={tab === "privacy" ? "active" : ""}
           onClick={() => setTab("privacy")}
+          type="button"
         >
           Privacy
         </button>
       </div>
 
       <div className="st-layout">
-        {/* Left column */}
         <div className="st-column">
-          {/* Profile */}
           <div className="st-card">
             <div className="st-card-head">
               <h2>Personal profile</h2>
-              <span className="st-link">Example data</span>
+              <span className="st-link">Account information</span>
             </div>
 
             <div className="st-row st-row-2">
               <div>
                 <label>Name</label>
-                <input defaultValue="Anna" />
+                <input value={account.name} readOnly />
               </div>
               <div>
                 <label>Email</label>
-                <input defaultValue="anna@example.com" />
+                <input value={account.email} readOnly />
               </div>
             </div>
 
             <div className="st-row st-row-3">
-              <div>
-                <label>Age</label>
-                <div className="st-input-wrap">
-                  <input defaultValue="32" />
-                  <em>years</em>
-                </div>
-              </div>
-              <div>
-                <label>Height</label>
-                <div className="st-input-wrap">
-                  <input defaultValue="168" />
-                  <em>cm</em>
-                </div>
-              </div>
-              <div>
-                <label>Current weight</label>
-                <div className="st-input-wrap">
-                  <input defaultValue="83.6" />
-                  <em>kg</em>
-                </div>
-              </div>
+              {input("Age", "age", "years")}
+              {input("Height", "height", "cm")}
+              {input("Current weight", "currentWeight", "kg")}
             </div>
 
             <p className="st-small">
-              Latest weight entry: 24 October 2026 · Edit in history →
+              Weight measurements are not yet available in your account.
             </p>
           </div>
 
-          {/* Goals */}
           <div className="st-card">
             <h2>Goal and nutrition targets</h2>
 
@@ -105,7 +216,11 @@ function Settings() {
               <div>
                 <label>My goal</label>
                 <div className="st-input-wrap">
-                  <select defaultValue="loss">
+                  <select
+                    value={settings.goal}
+                    onChange={(event) => update("goal", event.target.value)}
+                  >
+                    <option value="">Not set</option>
                     <option value="loss">Weight loss</option>
                     <option value="maintain">Maintain weight</option>
                     <option value="gain">Weight gain</option>
@@ -113,106 +228,78 @@ function Settings() {
                   <ChevronDown size={13} />
                 </div>
               </div>
-              <div>
-                <label>Target weight</label>
-                <div className="st-input-wrap">
-                  <input defaultValue="78.0" />
-                  <em>kg</em>
-                </div>
-              </div>
+              {input("Target weight", "targetWeight", "kg")}
             </div>
 
             <div className="st-row st-row-4">
-              <div>
-                <label>Calories</label>
-                <div className="st-input-wrap">
-                  <input defaultValue="2 000" />
-                  <em>kcal</em>
-                </div>
-              </div>
-              <div>
-                <label>Protein</label>
-                <div className="st-input-wrap">
-                  <input defaultValue="120" />
-                  <em>g</em>
-                </div>
-              </div>
-              <div>
-                <label>Fat</label>
-                <div className="st-input-wrap">
-                  <input defaultValue="65" />
-                  <em>g</em>
-                </div>
-              </div>
-              <div>
-                <label>Carbs</label>
-                <div className="st-input-wrap">
-                  <input defaultValue="230" />
-                  <em>g</em>
-                </div>
-              </div>
+              {input("Calories", "calories", "kcal")}
+              {input("Protein", "protein", "g")}
+              {input("Fat", "fat", "g")}
+              {input("Carbs", "carbs", "g")}
             </div>
 
             <p className="st-small">
-              Targets are set manually for planning. Calories and macros are
-              estimates and may not match when recalculated.
+              Set your own targets. These values are used as personal planning
+              preferences and are not medical recommendations.
             </p>
           </div>
 
-          {/* Diet */}
           <div className="st-card">
             <h2>Diet and exclusions</h2>
 
-            <label>Add a food or ingredient to exclusions</label>
+            <label>Foods or ingredients to exclude</label>
             <div className="st-input-wrap">
-              <input placeholder="Start typing a name" />
-              <Plus size={13} />
-            </div>
-
-            <div className="st-chips">
-              <span className="st-chip green">
-                Mushrooms
-                <X size={11} />
-              </span>
-              <span className="st-chip gray">Regular diet</span>
+              <input
+                value={settings.exclusions}
+                onChange={(event) => update("exclusions", event.target.value)}
+                placeholder="For example: mushrooms, peanuts"
+              />
             </div>
 
             <p className="st-small">
-              Ongoing exclusions apply to new suggestions. For a specific
-              search, you can also specify "no nuts" or "no chicken available".
+              Enter ingredients separated by commas. No exclusions have been
+              set unless you add them here.
             </p>
           </div>
 
-          {/* Account */}
           <div className="st-card">
             <h2>Account management</h2>
 
             <div className="st-account-buttons">
-              <button className="st-outline">Change password</button>
-              <button className="st-text" onClick={handleSignOut}>
+              <button
+                className="st-text"
+                onClick={handleSignOut}
+                type="button"
+              >
                 Sign out
               </button>
             </div>
 
             <div className="st-danger">
               <p className="st-small">
-                Deleting your account and all entries is permanent. Separate
-                confirmation is required.
+                Account deletion is not available in this frontend mock
+                version.
               </p>
-              <button className="st-delete">Delete account</button>
+              <button className="st-delete" type="button" disabled>
+                Delete account
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Right column */}
         <div className="st-column">
-          {/* Time and equipment */}
           <div className="st-card">
             <h2>Time and equipment</h2>
 
             <label>Usual workout time</label>
             <div className="st-input-wrap">
-              <select defaultValue="45">
+              <select
+                value={settings.workoutTime}
+                onChange={(event) =>
+                  update("workoutTime", event.target.value)
+                }
+              >
+                <option value="">Not set</option>
                 <option value="15">15 min</option>
                 <option value="30">30 min</option>
                 <option value="45">45 min</option>
@@ -224,32 +311,41 @@ function Settings() {
             <label className="st-label-gap">Available at home</label>
             <div className="st-checks">
               <label className="st-check">
-                <input type="checkbox" defaultChecked />
+                <input
+                  type="checkbox"
+                  checked={settings.dumbbells}
+                  onChange={(event) =>
+                    update("dumbbells", event.target.checked)
+                  }
+                />
                 Dumbbells
               </label>
               <label className="st-check">
-                <input type="checkbox" defaultChecked />
+                <input
+                  type="checkbox"
+                  checked={settings.mat}
+                  onChange={(event) => update("mat", event.target.checked)}
+                />
                 Mat
               </label>
               <label className="st-check">
-                <input type="checkbox" />
+                <input
+                  type="checkbox"
+                  checked={settings.machines}
+                  onChange={(event) =>
+                    update("machines", event.target.checked)
+                  }
+                />
                 Exercise machines
               </label>
             </div>
 
-            <div className="st-today">
-              <label>Today only</label>
-              <div className="st-chips">
-                <span className="st-chip yellow">30 min this evening</span>
-                <span className="st-chip yellow">No equipment</span>
-              </div>
-              <p className="st-small">
-                Temporary constraints do not change your usual settings.
-              </p>
-            </div>
+            <p className="st-small">
+              No equipment or workout duration preferences have been selected
+              yet.
+            </p>
           </div>
 
-          {/* Privacy */}
           <div className="st-card">
             <h2>Privacy</h2>
 
@@ -257,35 +353,46 @@ function Settings() {
               <ShieldCheck size={18} />
               <div>
                 <strong>Health data consent</strong>
-                <span>Given · 3 October 2026</span>
+                <span>
+                  {account.healthConsent ? "Given" : "Not given"}
+                </span>
               </div>
             </div>
 
             <p className="st-text-small">
-              Weight, nutrition and activity are used for your personal plan.
-              Manage consent and export your entries.
+              Account created: {registrationDate}. Your health consent status
+              is taken from the information provided during registration.
             </p>
-
-            <div className="st-account-buttons">
-              <button className="st-outline">Export data</button>
-              <button className="st-text">Withdraw consent</button>
-            </div>
 
             <div className="st-checks st-checks-top">
               <label className="st-check">
-                <input type="checkbox" defaultChecked />
+                <input
+                  type="checkbox"
+                  checked={settings.reminders}
+                  onChange={(event) =>
+                    update("reminders", event.target.checked)
+                  }
+                />
                 Remind me about planned meals and activities
               </label>
               <label className="st-check">
-                <input type="checkbox" />
+                <input
+                  type="checkbox"
+                  checked={settings.newsletter}
+                  onChange={(event) =>
+                    update("newsletter", event.target.checked)
+                  }
+                />
                 Receive VEYA news by email
               </label>
             </div>
 
-            <button className="st-link">Privacy policy →</button>
+            <p className="st-small">
+              These preferences are saved locally in this account. Email
+              notifications are not connected in the mock version.
+            </p>
           </div>
 
-          {/* Privacy */}
           <div className="st-note">
             <Sparkles size={18} />
             <div>

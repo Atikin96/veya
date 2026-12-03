@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import "../Registration/Registration.css";
 import "./Login.css";
+import { loginMockAccount } from "../../api/mock/mock-account.storage";
 import { Sprout, Eye, EyeOff, ArrowRight } from "lucide-react";
 
 type LoginProps = {
@@ -19,8 +20,9 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const newErrors: LoginErrors = {};
@@ -41,7 +43,21 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
       return;
     }
 
-    onLogin();
+    setIsSubmitting(true);
+
+    try {
+      await loginMockAccount(email, password);
+      onLogin();
+    } catch (error) {
+      setErrors({
+        password:
+          error instanceof Error
+            ? error.message
+            : "Unable to sign in.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -118,9 +134,9 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
           )}
 
           <div className="rg-bottom">
-            <button type="submit" className="rg-create">
+            <button type="submit" className="rg-create" disabled={isSubmitting}>
               <ArrowRight size={14} />
-              Sign in
+              {isSubmitting ? "Signing in..." : "Sign in"}
             </button>
 
             <button

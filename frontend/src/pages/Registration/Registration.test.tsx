@@ -1,10 +1,14 @@
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Registration from "./Registration";
 
 describe("Registration component", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it("renders the registration form", () => {
     render(<Registration onCreate={vi.fn()} onSignIn={vi.fn()} />);
 
@@ -57,6 +61,7 @@ describe("Registration component", () => {
     );
 
     expect(onCreate).toHaveBeenCalledOnce();
+    expect(localStorage.getItem("veya.current-account.v1")).toBeTruthy();
   });
 
   it("does not require health data consent to create an account", async () => {
@@ -88,5 +93,6 @@ describe("Registration component", () => {
     );
 
     expect(onCreate).toHaveBeenCalledOnce();
+    expect(localStorage.getItem("veya.current-account.v1")).toBeTruthy();
   });
 });

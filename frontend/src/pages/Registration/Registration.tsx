@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import "./Registration.css";
 import forest from "../../assets/images/forest.png";
+import { registerMockAccount } from "../../api/mock/mock-account.storage";
 import {
   Sprout,
   Utensils,
@@ -40,8 +41,9 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
 
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const newErrors: FormErrors = {};
@@ -87,10 +89,28 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
       return;
     }
 
-    // Save the optional consent for the next development stage.
-    localStorage.setItem("healthConsent", String(healthConsent));
+    setIsSubmitting(true);
 
-    onCreate();
+    try {
+      await registerMockAccount({
+        name,
+        email,
+        password,
+        healthConsent,
+      });
+
+      onCreate();
+    } catch (error) {
+      setErrors((previous) => ({
+        ...previous,
+        email:
+          error instanceof Error
+            ? error.message
+            : "Unable to create your account.",
+      }));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -309,9 +329,9 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
           </div>
 
           <div className="rg-bottom">
-            <button type="submit" className="rg-create">
+            <button type="submit" className="rg-create" disabled={isSubmitting}>
               <ArrowRight size={14} />
-              Create account
+              {isSubmitting ? "Creating account..." : "Create account"}
             </button>
             <span>Next: your profile, goals and constraints.</span>
           </div>

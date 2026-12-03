@@ -1,10 +1,15 @@
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Login from "./Login";
+import { registerMockAccount } from "../../api/mock/mock-account.storage";
 
 describe("Login component", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it("renders the login form", () => {
     render(<Login onLogin={vi.fn()} onGoRegister={vi.fn()} />);
 
@@ -45,9 +50,18 @@ describe("Login component", () => {
     ).toBeInTheDocument();
   });
 
-  it("calls onLogin when the fields are valid", async () => {
+  it("calls onLogin when valid account credentials are submitted", async () => {
     const user = userEvent.setup();
     const onLogin = vi.fn();
+
+    await registerMockAccount({
+      name: "Anna",
+      email: "anna@example.com",
+      password: "password123",
+      healthConsent: false,
+    });
+
+    localStorage.removeItem("veya.current-account.v1");
 
     render(<Login onLogin={onLogin} onGoRegister={vi.fn()} />);
 

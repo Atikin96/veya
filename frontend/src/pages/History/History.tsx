@@ -1,9 +1,217 @@
-import { useState } from "react";
+
+import { useMemo, useState } from "react";
 import "./History.css";
-import { Download, CalendarDays } from "lucide-react";
+import { Download, CalendarDays, Scale } from "lucide-react";
+import { readMockDatabase } from "../../api/mock/mock-storage";
+import type { components } from "../../types/api/veya-api";
+
+type FoodEntry = components["schemas"]["FoodEntry"];
+type ActivityEntry = components["schemas"]["ActivityEntry"];
+type RecoveryProposal = components["schemas"]["RecoveryProposal"];
+
+type HistoryTab = "overview" | "nutrition" | "activity" | "changes";
+
+function getToday(): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function formatDate(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    weekday: "long",
+  });
+}
+
+function formatTime(date: string): string {
+  return new Date(date).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function getMealLabel(slot: FoodEntry["mealSlot"]): string {
+  const labels: Record<FoodEntry["mealSlot"], string> = {
+    BREAKFAST: "Breakfast",
+    LUNCH: "Lunch",
+    SNACK: "Snack",
+    DINNER: "Dinner",
+  };
+
+  return labels[slot] ?? slot;
+}
+
+function getActivityLabel(status: ActivityEntry["status"]): string {
+  const labels: Record<ActivityEntry["status"], string> = {
+    COMPLETED: "Completed",
+    SKIPPED: "Skipped",
+    CHANGED: "Modified",
+  };
+
+  return labels[status];
+}
+
+function getProposalLabel(status: RecoveryProposal["status"]): string {
+  const labels: Record<RecoveryProposal["status"], string> = {
+    PENDING: "Awaiting a decision",
+    STALE: "Outdated",
+    ACCEPTED: "Accepted",
+    EDITED: "Edited",
+    REJECTED: "Declined",
+  };
+
+  return labels[status];
+}
+
+function getProposalClass(status: RecoveryProposal["status"]): string {
+  if (status === "PENDING") return "warning";
+  if (status === "ACCEPTED" || status === "EDITED") return "success";
+  return "gray";
+}
 
 function History() {
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState<HistoryTab>("overview");
+
+  const [database] = useState(() => readMockDatabase());
+
+  const foodEntries = database.foodEntries;
+  const activityEntries = database.activityEntries;
+  const proposals = database.proposals;
+
+  const groupedDates = useMemo(() => {
+    return Array.from(
+      new Set([
+        ...foodEntries.map((entry) => entry.date),
+        ...activityEntries.map((entry) => entry.date),
+      ]),
+    ).sort((a, b) => b.localeCompare(a));
+  }, [foodEntries, activityEntries]);
+
+  const today = getToday();
+
+  function exportEntries() {
+    const rows = [
+      ["Date", "Type", "Name", "Status", "Calories", "Duration"],
+      ...foodEntries.map((entry) => [
+        entry.date,
+        "Nutrition",
+        entry.foodName,
+        getMealLabel(entry.mealSlot),
+        String(entry.kcal),
+        "",
+      ]),
+      ...activityEntries.map((entry) => [
+        entry.date,
+        "Activity",
+        entry.exerciseName,
+        getActivityLabel(entry.status),
+        "",
+        entry.durationMin === null ? "" : String(entry.durationMin),
+      ]),
+    ];
+
+    const csv = rows
+      .map((row) =>
+        row
+          .map((value) => `"${String(value).replaceAll('"', '""')}"`)
+          .join(","),
+      )
+      .join("\n");
+
+    const blob = new Blob(["\uFEFF" + csv], {
+      type: "text/csv;charset=utf-8",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "veya-history.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function renderDay(date: string) {
+    const meals = foodEntries.filter((entry) => entry.date === date);
+    const activities = activityEntries.filter(
+      (entry) => entry.date === date,
+    );
+
+    const totalKcal = meals.reduce((sum, entry) => sum + entry.kcal, 0);
+
+    const sortedMeals = [...meals].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+
+    const sortedActivities = [...activities].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+
+    return (
+      <div className="hs-card hs-day" key={date}>
+        <div className="hs-day-head">
+          <h3>{date === today ? "Today" : formatDate(date)}</h3>
+          <span>
+            {date === today ? "Day in progress" : "Entries saved"}
+          </span>
+        </div>
+
+        {sortedMeals.map((entry) => (
+          <div className="hs-entry" key={entry.entryId}>
+            <span className="hs-time">{formatTime(entry.createdAt)}</span>
+            <span className="hs-entry-name">
+              {getMealLabel(entry.mealSlot)} · {entry.foodName}
+            </span>
+            <strong>{Math.round(entry.kcal)} kcal</strong>
+          </div>
+        ))}
+
+        {sortedActivities.map((entry) => (
+          <div className="hs-entry" key={entry.entryId}>
+            <span className="hs-time">{formatTime(entry.createdAt)}</span>
+            <span className="hs-entry-name">
+              {entry.exerciseName} · {getActivityLabel(entry.status)}
+            </span>
+            <strong>
+              {entry.durationMin !== null
+                ? `${entry.durationMin} min`
+                : "—"}
+            </strong>
+          </div>
+        ))}
+
+        <div className="hs-day-footer">
+          <span>
+            {meals.length > 0
+              ? `Logged ${Math.round(totalKcal)} kcal`
+              : "No meals logged"}
+          </span>
+          <span>
+            {activities.length > 0
+              ? `${activities.length} activity records`
+              : "No activities recorded"}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  const visibleDates =
+    tab === "nutrition"
+      ? groupedDates.filter((date) =>
+          foodEntries.some((entry) => entry.date === date),
+        )
+      : tab === "activity"
+        ? groupedDates.filter((date) =>
+            activityEntries.some((entry) => entry.date === date),
+          )
+        : groupedDates;
+
+  const visibleProposals = [...proposals].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
 
   return (
     <div className="history">
@@ -12,240 +220,210 @@ function History() {
           <h1>Your journey, without judgment</h1>
           <p>Food and activity logs, and your decisions about plan changes.</p>
         </div>
-        <button className="hs-export">
+
+        <button className="hs-export" onClick={exportEntries}>
           <Download size={14} />
           Export entries
         </button>
       </div>
 
-      {/* Tab + period */}
       <div className="hs-toolbar">
         <div className="hs-tabs">
-          <button
-            className={tab === "overview" ? "active" : ""}
-            onClick={() => setTab("overview")}
-          >
-            Overview
-          </button>
-          <button
-            className={tab === "nutrition" ? "active" : ""}
-            onClick={() => setTab("nutrition")}
-          >
-            Nutrition
-          </button>
-          <button
-            className={tab === "activity" ? "active" : ""}
-            onClick={() => setTab("activity")}
-          >
-            Activity
-          </button>
-          <button
-            className={tab === "changes" ? "active" : ""}
-            onClick={() => setTab("changes")}
-          >
-            Plan changes
-          </button>
+          {(
+            [
+              ["overview", "Overview"],
+              ["nutrition", "Nutrition"],
+              ["activity", "Activity"],
+              ["changes", "Plan changes"],
+            ] as [HistoryTab, string][]
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              className={tab === value ? "active" : ""}
+              onClick={() => setTab(value)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        <button className="hs-period">
+        <span className="hs-period">
           <CalendarDays size={14} />
-          3–24 October 2026
-        </button>
+          {groupedDates.length > 0
+            ? `${groupedDates[groupedDates.length - 1]} — ${groupedDates[0]}`
+            : "No entries yet"}
+        </span>
       </div>
-      {/* Upper row */}
-      <div className="hs-top">
-        <div className="hs-card">
-          <div className="hs-card-head">
-            <h2>Weight trend</h2>
-            <span className="hs-link">Example data</span>
-          </div>
 
-          <div className="hs-weights">
-            <div>
-              <strong className="hs-big">83.6 kg</strong>
-              <span>Latest entry · 24 Oct</span>
-            </div>
-            <div>
-              <strong>84.0 kg</strong>
-              <span>First entry · 3 Oct</span>
-            </div>
-            <div>
-              <strong>78.0 kg</strong>
-              <span>Personal goal</span>
-            </div>
-          </div>
+      {(tab === "overview" || tab === "nutrition" || tab === "activity") && (
+        <>
+          {tab === "overview" && (
+            <div className="hs-top">
+              <div className="hs-card">
+                <div className="hs-card-head">
+                  <h2>Weight trend</h2>
+                  <span className="hs-link">No measurements yet</span>
+                </div>
 
-          <svg viewBox="0 0 400 100" className="hs-chart">
-            <line x1="0" y1="25" x2="400" y2="25" className="hs-grid" />
-            <line x1="0" y1="60" x2="400" y2="60" className="hs-grid" />
-            <polyline
-              points="5,12 135,30 265,45 395,85"
-              className="hs-line"
-            />
-            <circle cx="5" cy="12" r="2.5" className="hs-dot" />
-            <circle cx="135" cy="30" r="2.5" className="hs-dot" />
-            <circle cx="265" cy="45" r="2.5" className="hs-dot" />
-            <circle cx="395" cy="85" r="2.5" className="hs-dot" />
-          </svg>
+                <div className="hs-empty-measurements">
+                  <Scale size={28} />
+                  <p>
+                    Your weight history will appear here when measurement
+                    tracking is available.
+                  </p>
+                </div>
+              </div>
 
-          <div className="hs-chart-labels">
-            <span>3 Oct</span>
-            <span>10 Oct</span>
-            <span>17 Oct</span>
-            <span>24 Oct</span>
-          </div>
-        </div>
+              <div className="hs-card">
+                <h2>Your activity at a glance</h2>
 
-        <div className="hs-card">
-          <h2>Add measurement</h2>
+                <div className="hs-weights">
+                  <div>
+                    <strong className="hs-big">{foodEntries.length}</strong>
+                    <span>Food entries</span>
+                  </div>
+                  <div>
+                    <strong>{activityEntries.length}</strong>
+                    <span>Activity entries</span>
+                  </div>
+                  <div>
+                    <strong>{proposals.length}</strong>
+                    <span>Plan proposals</span>
+                  </div>
+                </div>
 
-          <div className="hs-form-row">
-            <div>
-              <label>Weight</label>
-              <div className="hs-input-wrap">
-                <input defaultValue="83.6" />
-                <em>kg</em>
+                <p className="hs-small">
+                  These numbers reflect records saved in your account.
+                </p>
               </div>
             </div>
-            <div>
-              <label>Date</label>
-              <input defaultValue="24 Oct 2026" />
-            </div>
+          )}
+
+          <div className="hs-bottom">
+            <section>
+              <div className="hs-section-head">
+                <h2>
+                  {tab === "nutrition"
+                    ? "Nutrition entries"
+                    : tab === "activity"
+                      ? "Activity entries"
+                      : "Entry log"}
+                </h2>
+                <span className="hs-link">
+                  {visibleDates.length} days
+                </span>
+              </div>
+
+              {visibleDates.length === 0 ? (
+                <div className="hs-card hs-day">
+                  <h3>No entries yet</h3>
+                  <p>
+                    {tab === "nutrition"
+                      ? "Your logged meals will appear here."
+                      : tab === "activity"
+                        ? "Your completed and skipped activities will appear here."
+                        : "Your food and activity history will appear here as you use VEYA."}
+                  </p>
+                </div>
+              ) : (
+                visibleDates.map((date) => renderDay(date))
+              )}
+            </section>
+
+            {tab === "overview" && (
+              <section>
+                <div className="hs-section-head">
+                  <h2>Plan decisions</h2>
+                </div>
+
+                <div className="hs-card hs-decisions">
+                  {visibleProposals.length === 0 ? (
+                    <p>
+                      No plan adjustments yet. Your recovery decisions will
+                      appear here.
+                    </p>
+                  ) : (
+                    visibleProposals.map((proposal) => (
+                      <div
+                        className="hs-decision"
+                        key={proposal.proposalId}
+                      >
+                        <div className="hs-decision-top">
+                          <span>
+                            {formatDate(proposal.createdAt.slice(0, 10))} ·{" "}
+                            {formatTime(proposal.createdAt)}
+                          </span>
+                          <span
+                            className={`hs-pill ${getProposalClass(proposal.status)}`}
+                          >
+                            {getProposalLabel(proposal.status)}
+                          </span>
+                        </div>
+
+                        <h4>Plan adjustment · Version {proposal.baseVersion}</h4>
+                        <p>
+                          {proposal.changes.length} proposed change
+                          {proposal.changes.length === 1 ? "" : "s"}.
+                          {proposal.status === "PENDING"
+                            ? " The proposal is awaiting your decision."
+                            : proposal.status === "ACCEPTED"
+                              ? " You accepted this adjustment."
+                              : proposal.status === "REJECTED"
+                                ? " You declined this adjustment."
+                                : ""}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+            )}
           </div>
+        </>
+      )}
 
-          <button className="hs-outline">
-            <span>＋</span> Save entry
-          </button>
-
-          <p className="hs-small">
-            Measurements are entered manually. The chart shows your entries, not a
-            medical assessment.
-          </p>
-        </div>
-      </div>
-
-      {/* Low row */}
-      <div className="hs-bottom">
-        {/* List of notes */}
-        <section>
-          <div className="hs-section-head">
-            <h2>Entry log</h2>
-            <button className="hs-link">Choose date →</button>
-          </div>
-
-          <div className="hs-card hs-day">
-            <div className="hs-day-head">
-              <h3>Today, 24 October</h3>
-              <span>Day in progress</span>
-            </div>
-
-            <div className="hs-entry">
-              <span className="hs-time">08:30</span>
-              <span className="hs-entry-name">Breakfast · oatmeal with berries</span>
-              <strong>420 kcal</strong>
-            </div>
-            <div className="hs-entry">
-              <span className="hs-time">09:00</span>
-              <span className="hs-entry-name">Stretching · completed</span>
-              <strong>15 min</strong>
-            </div>
-            <div className="hs-entry">
-              <span className="hs-time">13:15</span>
-              <span className="hs-entry-name">Lunch · salmon, rice and vegetables</span>
-              <strong>820 kcal</strong>
-            </div>
-
-            <div className="hs-day-footer">
-              <span>Logged 1 240 kcal · target 2 000</span>
-              <span className="hs-pill warning">Review awaiting a decision</span>
-            </div>
-          </div>
-
-          <div className="hs-card hs-day">
-            <div className="hs-day-head">
-              <h3>Friday, 23 October</h3>
-              <span>Entries saved</span>
-            </div>
-
-            <div className="hs-entry">
-              <span className="hs-time">08:20</span>
-              <span className="hs-entry-name">Breakfast · cottage cheese with fruit</span>
-              <strong>410 kcal</strong>
-            </div>
-            <div className="hs-entry">
-              <span className="hs-time">13:00</span>
-              <span className="hs-entry-name">Lunch · soup and rice with turkey</span>
-              <strong>650 kcal</strong>
-            </div>
-            <div className="hs-entry">
-              <span className="hs-time">16:30</span>
-              <span className="hs-entry-name">Snack · yogurt and berries</span>
-              <strong>220 kcal</strong>
-            </div>
-            <div className="hs-entry">
-              <span className="hs-time">19:10</span>
-              <span className="hs-entry-name">Dinner · fish with potatoes</span>
-              <strong>700 kcal</strong>
-            </div>
-
-            <div className="hs-day-footer">
-              <span>Logged 1 980 kcal · target 2 000</span>
-              <span className="hs-pill success">Walking 20 min · completed</span>
-            </div>
-          </div>
-        </section>
-        {/* Solutions for plan */}
+      {tab === "changes" && (
         <section>
           <div className="hs-section-head">
             <h2>Plan decisions</h2>
+            <span className="hs-link">
+              {visibleProposals.length} proposals
+            </span>
           </div>
+
           <div className="hs-card hs-decisions">
-            <div className="hs-decision">
-              <div className="hs-decision-top">
-                <span>24 Oct · 14:10</span>
-                <span className="hs-pill warning">Awaiting a decision</span>
-              </div>
-              <h4>Lunch +180 kcal, evening 30 min</h4>
+            {visibleProposals.length === 0 ? (
               <p>
-                A new snack, dinner serving and walk were suggested. The original
-                plan is still active.
+                No plan adjustments yet. When VEYA suggests a plan recovery,
+                your decision will be recorded here.
               </p>
-            </div>
-            <div className="hs-decision">
-              <div className="hs-decision-top">
-                <span>23 Oct · 17:40</span>
-                <span className="hs-pill success">Accepted</span>
-              </div>
-              <h4>Less time for a walk</h4>
-              <p>
-                You accepted the replacement: walking 30 → 20 min. Only the
-                upcoming activity changed.
-              </p>
-            </div>
-            <div className="hs-decision">
-              <div className="hs-decision-top">
-                <span>22 Oct · 15:20</span>
-                <span className="hs-pill gray">Declined</span>
-              </div>
-              <h4>Dinner replacement suggested</h4>
-              <p>
-                You declined the suggestion. The original dinner stayed planned;
-                morning exercise was marked skipped.
-              </p>
-            </div>
-            <div className="hs-decision">
-              <div className="hs-decision-top">
-                <span>21 Oct · 16:05</span>
-                <span className="hs-pill success">Edited and accepted</span>
-              </div>
-              <h4>Snack adjusted manually</h4>
-              <p>
-                You edited the suggested serving and confirmed the updated option.
-              </p>
-            </div>
+            ) : (
+              visibleProposals.map((proposal) => (
+                <div className="hs-decision" key={proposal.proposalId}>
+                  <div className="hs-decision-top">
+                    <span>
+                      {formatDate(proposal.createdAt.slice(0, 10))} ·{" "}
+                      {formatTime(proposal.createdAt)}
+                    </span>
+                    <span
+                      className={`hs-pill ${getProposalClass(proposal.status)}`}
+                    >
+                      {getProposalLabel(proposal.status)}
+                    </span>
+                  </div>
+
+                  <h4>Plan adjustment · Version {proposal.baseVersion}</h4>
+                  <p>
+                    {proposal.changes.length} proposed change
+                    {proposal.changes.length === 1 ? "" : "s"}.
+                  </p>
+                </div>
+              ))
+            )}
           </div>
         </section>
-      </div>
+      )}
+
       <p className="hs-footer">VEYA · Reach your goals at your own pace</p>
     </div>
   );

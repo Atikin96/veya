@@ -1,6 +1,7 @@
 
 import { apiClient } from "./client";
 import type { paths } from "../types/api/veya-api";
+import { mockNutritionApi } from "./mock/mock-nutrition.api";
 
 type FoodSearchParams =
   paths["/api/v1/foods"]["get"]["parameters"]["query"];
@@ -26,37 +27,41 @@ type UpdateFoodEntryResponse =
 type NutritionSummaryResponse =
   paths["/api/v1/days/{date}/nutrition"]["get"]["responses"][200]["content"]["application/json"];
 
+const useMockApi = import.meta.env.VITE_USE_MOCK_API === "true";
 
 export const nutritionApi = {
-
   searchFoods: async (
     params: FoodSearchParams,
   ): Promise<FoodSearchResponse> => {
-    const response = await apiClient.get("/api/v1/foods", {
-      params,
-    });
+    if (useMockApi) {
+      return mockNutritionApi.searchFoods(params);
+    }
 
+    const response = await apiClient.get("/api/v1/foods", { params });
     return response.data;
   },
 
   getFoodEntries: async (
     date: string,
   ): Promise<FoodEntriesResponse> => {
+    if (useMockApi) {
+      return mockNutritionApi.getFoodEntries(date);
+    }
+
     const response = await apiClient.get("/api/v1/food-entries", {
       params: { date },
     });
-
     return response.data;
   },
 
   createFoodEntry: async (
     data: CreateFoodEntryRequest,
   ): Promise<CreateFoodEntryResponse> => {
-    const response = await apiClient.post(
-      "/api/v1/food-entries",
-      data,
-    );
+    if (useMockApi) {
+      return mockNutritionApi.createFoodEntry(data);
+    }
 
+    const response = await apiClient.post("/api/v1/food-entries", data);
     return response.data;
   },
 
@@ -68,7 +73,6 @@ export const nutritionApi = {
       `/api/v1/food-entries/${entryId}`,
       data,
     );
-
     return response.data;
   },
 
@@ -79,10 +83,11 @@ export const nutritionApi = {
   getNutritionSummary: async (
     date: string,
   ): Promise<NutritionSummaryResponse> => {
-    const response = await apiClient.get(
-      `/api/v1/days/${date}/nutrition`,
-    );
+    if (useMockApi) {
+      return mockNutritionApi.getNutritionSummary(date);
+    }
 
+    const response = await apiClient.get(`/api/v1/days/${date}/nutrition`);
     return response.data;
   },
 };
