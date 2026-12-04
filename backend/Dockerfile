@@ -12,7 +12,7 @@
 #                  split into layers.
 # Stage 2 (runtime): JRE 21 only, non-root user, layers ordered from least to most frequently changed.
 
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /src/backend
 COPY backend/.mvn .mvn
 COPY backend/mvnw backend/pom.xml ./
@@ -25,7 +25,7 @@ RUN ./mvnw -B -ntp -DskipTests -Djacoco.skip=true package \
     && cp target/backend-*.jar /src/app.jar \
     && java -Djarmode=tools -jar /src/app.jar extract --layers --launcher --destination /src/extracted
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 ARG VEYA_REVISION=unknown
 ARG VEYA_CREATED=unknown
 LABEL org.opencontainers.image.title="veya-api" \
