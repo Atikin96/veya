@@ -46,7 +46,7 @@ jobs:
       sha: ${{ steps.rev.outputs.sha }}
       image: ${{ steps.rev.outputs.image }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Resolve the revision
