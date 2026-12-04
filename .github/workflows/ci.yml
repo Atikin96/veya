@@ -73,7 +73,7 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
       - name: Upload lint reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lint-reports
           path: |
@@ -160,7 +160,7 @@ jobs:
           sha256sum target/backend-*.jar | tee target/SHA256SUMS
           echo "Built \`$(basename target/backend-*.jar)\` ($(du -h target/backend-*.jar | cut -f1)) from ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload build artifact (executable jar)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-jar
           path: |
@@ -196,7 +196,7 @@ jobs:
         run: python3 ../.github/scripts/report_summary.py target/surefire-reports --min-tests 50 >> "$GITHUB_STEP_SUMMARY"
       - name: Upload unit test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-test-reports
           path: backend/target/surefire-reports/
@@ -233,14 +233,14 @@ jobs:
           --min-tests 250 >> "$GITHUB_STEP_SUMMARY"
       - name: Upload test reports (JUnit XML)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: backend/target/surefire-reports/
           retention-days: 30
       - name: Upload JaCoCo coverage report (HTML, XML, CSV)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-coverage-report
           path: backend/target/site/jacoco/
@@ -310,14 +310,14 @@ jobs:
       - name: Export image
         run: docker save veya-api:candidate | gzip > veya-api-image.tar.gz
       - name: Upload image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: docker-image
           path: veya-api-image.tar.gz
           retention-days: 7
       - name: Upload image scan report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: image-scan-report
           path: reports/
