@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "typecheck": "tsc -b",
+    "generate:api": "openapi-typescript ../docs/api/openapi.yaml -o src/types/api/veya-api.d.ts",
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
