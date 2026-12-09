@@ -1,233 +1,226 @@
-
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
-import {
-  Plus,
-  Dumbbell,
-  Check,
-  CircleCheck,
-  Search,
-  Activity,
-  Footprints,
-  X,
-} from "lucide-react";
-import type { components } from "../../types/api/veya-api";
+import { Link, useSearchParams } from "react-router-dom";
+import { Plus, Dumbbell, Check, CircleCheck, Search, Activity, Footprints, X, CalendarClock } from "lucide-react";
 import { workoutsApi } from "../../api/workouts.api";
+import { planApi } from "../../api/plan.api";
+import { errorMessage, toApiError } from "../../api/errors";
+import type { ActivityEntry, Exercise, Plan, PlanItem } from "../../api/types";
+import { addDays, formatLongDate, shortTime, todayIso } from "../../utils/date";
 import "./Workouts.css";
 
-type Exercise = components["schemas"]["Exercise"];
-type ActivityEntry = components["schemas"]["ActivityEntry"];
 type ActivityStatus = ActivityEntry["status"];
-
 type Filter = "all" | "planned" | "completed" | "skipped" | "modified";
 
-function getLocalDate(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-}
+const STATUS_LABELS: Record<ActivityStatus, string> = {
+  COMPLETED: "Completed",
+  SKIPPED: "Skipped",
+  CHANGED: "Modified",
+};
 
-function formatDate(date: string): string {
-  return new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    weekday: "long",
-  });
-}
-
-function getStatusLabel(status: ActivityStatus): string {
-  switch (status) {
-    case "COMPLETED":
-      return "Completed";
-    case "SKIPPED":
-      return "Skipped";
-    case "CHANGED":
-      return "Modified";
-  }
-}
-
-function getStatusClass(status: ActivityStatus): string {
-  switch (status) {
-    case "COMPLETED":
-      return "completed";
-    case "SKIPPED":
-      return "skipped";
-    case "CHANGED":
-      return "modified";
-  }
-}
+const STATUS_CLASSES: Record<ActivityStatus, string> = {
+  COMPLETED: "completed",
+  SKIPPED: "skipped",
+  CHANGED: "modified",
+};
 
 function getEquipmentLabel(equipment: string[]): string {
   if (equipment.length === 0) return "No equipment";
-
-  return equipment
-    .map((item) => item.toLowerCase().replaceAll("_", " "))
-    .join(", ");
+  return equipment.map((item) => item.toLowerCase().replaceAll("_", " ")).join(", ");
 }
 
+/**
+ * US-12 to US-14: the exercise catalogue, the day's planned workouts and actual activity records. A record linked to a
+ * planned workout (planItemKey) sets that item's status; SKIPPED makes recovery available (US-15).
+ */
 function Workouts() {
-  const today = getLocalDate();
+  const [params, setParams] = useSearchParams();
+  const date = params.get("date") ?? todayIso();
+  const itemKeyParam = params.get("itemKey");
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [entries, setEntries] = useState<ActivityEntry[]>([]);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(Boolean(itemKeyParam));
   const [selectedExercise, setSelectedExercise] = useState("");
+  const [planItemKey, setPlanItemKey] = useState(itemKeyParam ?? "");
   const [duration, setDuration] = useState("30");
   const [status, setStatus] = useState<ActivityStatus>("COMPLETED");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [recoveryRequired, setRecoveryRequired] = useState(false);
+  const [reloads, setReloads] = useState(0);
 
-  async function loadData() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const [exerciseData, activityData] = await Promise.all([
-        workoutsApi.getExercises(),
-        workoutsApi.getActivityEntries(today),
-      ]);
-
-      setExercises(exerciseData);
-      setEntries(activityData);
-
-      if (exerciseData.length > 0) {
-        setSelectedExercise(String(exerciseData[0].exerciseId));
-      }
-    } catch {
-      setError("Could not load activity data. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-useEffect(() => {
-  let isActive = true;
-
-  async function fetchData() {
-    try {
-      const [exerciseData, activityData] = await Promise.all([
-        workoutsApi.getExercises(),
-        workoutsApi.getActivityEntries(today),
-      ]);
-
-      if (isActive) {
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      workoutsApi.getExercises(),
+      workoutsApi.getActivityEntries(date),
+      planApi.getPlanByDate(date).catch((e: unknown) => {
+        if (toApiError(e).code === "PLAN_NOT_FOUND") return null;
+        throw e;
+      }),
+    ])
+      .then(([exerciseData, activityData, dayPlan]) => {
+        if (!active) return;
         setExercises(exerciseData);
         setEntries(activityData);
-
-        if (exerciseData.length > 0) {
-          setSelectedExercise(String(exerciseData[0].exerciseId));
+        setPlan(dayPlan);
+        setRecoveryRequired(Boolean(dayPlan?.recoveryRequired));
+        const linked = dayPlan?.items.find((i) => i.itemKey === itemKeyParam);
+        if (linked?.exercise) {
+          setSelectedExercise(String(linked.exercise.exerciseId));
+          if (linked.durationMin) setDuration(String(linked.durationMin));
+        } else {
+          setSelectedExercise((current) =>
+            current || (exerciseData.length > 0 ? String(exerciseData[0].exerciseId) : ""),
+          );
         }
-      }
-    } catch {
-      if (isActive) {
-        setError("Could not load activity data. Please try again.");
-      }
-    } finally {
-      if (isActive) {
-        setLoading(false);
-      }
-    }
-  }
+      })
+      .catch((e: unknown) => {
+        if (active) setError(errorMessage(e));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [date, itemKeyParam, reloads]);
 
-  void fetchData();
-
-  return () => {
-    isActive = false;
-  };
-}, [today]);
+  const plannedWorkouts: PlanItem[] = (plan?.items ?? []).filter((i) => i.itemType === "WORKOUT");
+  const openPlanned = plannedWorkouts.filter((i) => i.status === "PLANNED");
 
   const filteredExercises = useMemo(() => {
     const query = search.trim().toLowerCase();
-
     if (!query) return exercises;
-
-    return exercises.filter((exercise) =>
-      exercise.name.toLowerCase().includes(query),
-    );
+    return exercises.filter((exercise) => exercise.name.toLowerCase().includes(query));
   }, [exercises, search]);
 
   const filteredEntries = useMemo(() => {
     if (filter === "all") return entries;
     if (filter === "planned") return [];
-
     const statusByFilter: Partial<Record<Filter, ActivityStatus>> = {
       completed: "COMPLETED",
       skipped: "SKIPPED",
       modified: "CHANGED",
     };
-
-    return entries.filter(
-      (entry) => entry.status === statusByFilter[filter],
-    );
+    return entries.filter((entry) => entry.status === statusByFilter[filter]);
   }, [entries, filter]);
+
+  const chooseLinked = (key: string) => {
+    setPlanItemKey(key);
+    const item = plannedWorkouts.find((i) => i.itemKey === key);
+    if (item?.exercise) {
+      setSelectedExercise(String(item.exercise.exerciseId));
+      if (item.durationMin) setDuration(String(item.durationMin));
+    }
+  };
 
   async function handleAddActivity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     if (!selectedExercise) {
       setError("Please select an exercise.");
       return;
     }
-
     const durationValue = Number(duration);
-
-    if (status !== "SKIPPED" && (!Number.isFinite(durationValue) || durationValue <= 0)) {
-      setError("Enter a valid activity duration.");
+    if (
+      status !== "SKIPPED" &&
+      (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 600)
+    ) {
+      setError("Enter a duration between 1 and 600 minutes.");
       return;
     }
 
     setSaving(true);
     setError("");
     setSuccess("");
-
     try {
-      await workoutsApi.createActivityEntry({
-        date: today,
+      const result = await workoutsApi.createActivityEntry({
+        date,
         exerciseId: Number(selectedExercise),
         status,
         durationMin: status === "SKIPPED" ? null : durationValue,
+        planItemKey: planItemKey || null,
       });
-
-      await loadData();
+      setRecoveryRequired(Boolean(result.recoveryRequired));
       setShowForm(false);
-      setSuccess("Activity saved successfully.");
+      setPlanItemKey("");
+      setSuccess("Activity saved.");
       setDuration("30");
-    } catch {
-      setError("Could not save this activity. Please try again.");
+      setReloads((n) => n + 1);
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setSaving(false);
     }
   }
 
-  const completedCount = entries.filter(
-    (entry) => entry.status === "COMPLETED",
-  ).length;
+  const completedCount = entries.filter((entry) => entry.status === "COMPLETED").length;
+  const goToDate = (value: string) => setParams({ date: value }, { replace: true });
 
   return (
     <div className="workouts">
       <div className="wk-heading">
         <div>
-          <p>{formatDate(today)} · Your activity and exercise catalog.</p>
+          <p>
+            {formatLongDate(date)} · Your activity and exercise catalog.{" "}
+            <button type="button" className="wk-link" onClick={() => goToDate(addDays(date, -1))}>
+              ← Previous day
+            </button>{" "}
+            <button type="button" className="wk-link" onClick={() => goToDate(todayIso())}>
+              Today
+            </button>{" "}
+            <button type="button" className="wk-link" onClick={() => goToDate(addDays(date, 1))}>
+              Next day →
+            </button>
+          </p>
           <h1>Move at your own pace</h1>
         </div>
 
-        <button className="wk-add" onClick={() => setShowForm((value) => !value)}>
+        <button className="wk-add" type="button" onClick={() => setShowForm((value) => !value)}>
           {showForm ? <X size={14} /> : <Plus size={14} />}
           {showForm ? "Close" : "Add activity"}
         </button>
       </div>
 
+      {recoveryRequired && plan && (
+        <p role="status">
+          Your plan for this day needs an adjustment.{" "}
+          <Link to={`/recovery/${plan.planId}`} className="wk-link">
+            Review the recovery proposal →
+          </Link>
+        </p>
+      )}
+
       {showForm && (
-        <form className="wk-card" onSubmit={handleAddActivity}>
+        <form className="wk-card" onSubmit={handleAddActivity} noValidate>
           <h2>Record an activity</h2>
 
           <div className="wk-selects">
+            {openPlanned.length > 0 && (
+              <div>
+                <label htmlFor="activity-plan-item">Planned workout</label>
+                <select
+                  id="activity-plan-item"
+                  value={planItemKey}
+                  onChange={(event) => chooseLinked(event.target.value)}
+                >
+                  <option value="">Not planned (extra activity)</option>
+                  {openPlanned.map((i) => (
+                    <option key={i.itemKey} value={i.itemKey}>
+                      {i.exercise?.name} · {i.durationMin} min
+                      {i.plannedTime ? ` · ${shortTime(i.plannedTime)}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label htmlFor="activity-exercise">Exercise</label>
               <select
@@ -237,10 +230,7 @@ useEffect(() => {
                 required
               >
                 {exercises.map((exercise) => (
-                  <option
-                    key={exercise.exerciseId}
-                    value={exercise.exerciseId}
-                  >
+                  <option key={exercise.exerciseId} value={exercise.exerciseId}>
                     {exercise.name}
                   </option>
                 ))}
@@ -252,9 +242,7 @@ useEffect(() => {
               <select
                 id="activity-status"
                 value={status}
-                onChange={(event) =>
-                  setStatus(event.target.value as ActivityStatus)
-                }
+                onChange={(event) => setStatus(event.target.value as ActivityStatus)}
               >
                 <option value="COMPLETED">Completed</option>
                 <option value="SKIPPED">Skipped</option>
@@ -269,7 +257,7 @@ useEffect(() => {
                   id="activity-duration"
                   type="number"
                   min="1"
-                  max="1440"
+                  max="600"
                   value={duration}
                   onChange={(event) => setDuration(event.target.value)}
                   required
@@ -283,18 +271,18 @@ useEffect(() => {
               <Check size={14} />
               {saving ? "Saving..." : "Save activity"}
             </button>
-            <button
-              className="wk-outline"
-              type="button"
-              onClick={() => setShowForm(false)}
-            >
+            <button className="wk-outline" type="button" onClick={() => setShowForm(false)}>
               Cancel
             </button>
           </div>
         </form>
       )}
 
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="app-error" role="alert">
+          {error}
+        </p>
+      )}
       {success && <p role="status">{success}</p>}
 
       <div className="wk-filters">
@@ -309,6 +297,7 @@ useEffect(() => {
         ).map(([value, label]) => (
           <button
             key={value}
+            type="button"
             className={filter === value ? "active" : ""}
             onClick={() => setFilter(value)}
           >
@@ -321,36 +310,59 @@ useEffect(() => {
         <section className="wk-left">
           <div className="wk-card">
             <div className="wk-catalog-head">
-              <h2>Today's activities</h2>
-              <span className="wk-pill completed">
-                {completedCount} completed
-              </span>
+              <h2>{filter === "planned" ? "Planned workouts" : "Activities of the day"}</h2>
+              <span className="wk-pill completed">{completedCount} completed</span>
             </div>
 
             {loading ? (
               <p>Loading activities...</p>
+            ) : filter === "planned" ? (
+              plannedWorkouts.length === 0 ? (
+                <div className="wk-empty">
+                  <CalendarClock size={28} />
+                  <h3>No planned workouts</h3>
+                  <p>Add workouts when you create the plan for this day.</p>
+                  <Link className="wk-primary" to={plan ? `/plan?date=${date}` : `/plan/create?date=${date}`}>
+                    {plan ? "Open the plan" : "Create a plan"}
+                  </Link>
+                </div>
+              ) : (
+                plannedWorkouts.map((item) => (
+                  <div className="wk-card wk-done" key={item.itemKey}>
+                    <CalendarClock size={22} />
+                    <div>
+                      <strong>{item.exercise?.name}</strong>
+                      <span>
+                        {item.durationMin} min
+                        {item.plannedTime ? ` · ${shortTime(item.plannedTime)}` : ""}
+                      </span>
+                    </div>
+                    {item.status === "PLANNED" ? (
+                      <button
+                        type="button"
+                        className="wk-link"
+                        onClick={() => {
+                          chooseLinked(item.itemKey);
+                          setShowForm(true);
+                        }}
+                      >
+                        Record
+                      </button>
+                    ) : (
+                      <span className="wk-pill">{item.status.toLowerCase()}</span>
+                    )}
+                  </div>
+                ))
+              )
             ) : filteredEntries.length === 0 ? (
               <div className="wk-empty">
                 <Activity size={28} />
-                <h3>
-                  {filter === "planned"
-                    ? "No planned workouts"
-                    : "No activities recorded yet"}
-                </h3>
-                <p>
-                  {filter === "planned"
-                    ? "Your workout plan has not been created yet."
-                    : "When you complete or skip an activity, you can record it here."}
-                </p>
-                {filter !== "planned" && (
-                  <button
-                    className="wk-primary"
-                    onClick={() => setShowForm(true)}
-                  >
-                    <Plus size={14} />
-                    Record your first activity
-                  </button>
-                )}
+                <h3>No activities recorded yet</h3>
+                <p>When you complete or skip an activity, you can record it here.</p>
+                <button className="wk-primary" type="button" onClick={() => setShowForm(true)}>
+                  <Plus size={14} />
+                  Record an activity
+                </button>
               </div>
             ) : (
               filteredEntries.map((entry) => (
@@ -359,13 +371,12 @@ useEffect(() => {
                   <div>
                     <strong>{entry.exerciseName}</strong>
                     <span>
-                      {entry.durationMin !== null
-                        ? `${entry.durationMin} min`
-                        : "No duration recorded"}
+                      {entry.durationMin !== null ? `${entry.durationMin} min` : "No duration recorded"}
+                      {entry.planItemKey ? " · planned workout" : ""}
                     </span>
                   </div>
-                  <span className={`wk-pill ${getStatusClass(entry.status)}`}>
-                    {getStatusLabel(entry.status)}
+                  <span className={`wk-pill ${STATUS_CLASSES[entry.status]}`}>
+                    {STATUS_LABELS[entry.status]}
                   </span>
                 </div>
               ))
@@ -376,8 +387,8 @@ useEffect(() => {
             <h2>Your activity summary</h2>
             <p>
               {entries.length === 0
-                ? "Your activity history will appear here after you record your first activity."
-                : `${entries.length} activity record${entries.length === 1 ? "" : "s"} today, including ${completedCount} completed.`}
+                ? "Records for this day will appear here."
+                : `${entries.length} activity record${entries.length === 1 ? "" : "s"}, including ${completedCount} completed. ${openPlanned.length} planned workout${openPlanned.length === 1 ? "" : "s"} still open.`}
             </p>
           </div>
         </section>
@@ -388,16 +399,16 @@ useEffect(() => {
             <Footprints size={22} />
           </div>
           <p className="wk-text">
-            Start with an activity that fits your time, energy and available
-            equipment. You can record completed, skipped or modified activities.
+            Plan workouts that fit your time and available equipment when you create a plan. Record
+            what you actually did here: completed, skipped or modified.
           </p>
-          <button className="wk-primary" onClick={() => setShowForm(true)}>
+          <button className="wk-primary" type="button" onClick={() => setShowForm(true)}>
             <Plus size={14} />
             Add activity
           </button>
           <p className="wk-small">
-            Your activity records are saved in your account. They do not
-            automatically create or change a workout plan.
+            Recording an activity never changes your plan by itself. A skipped planned workout lets
+            you review a recovery proposal.
           </p>
         </aside>
       </div>
@@ -449,8 +460,10 @@ useEffect(() => {
                 </div>
                 <button
                   className="wk-link"
+                  type="button"
                   onClick={() => {
                     setSelectedExercise(String(exercise.exerciseId));
+                    setPlanItemKey("");
                     setShowForm(true);
                   }}
                 >
@@ -466,18 +479,21 @@ useEffect(() => {
         <span>Recent entries</span>
         <div className="wk-recent-chips">
           {entries.length === 0 ? (
-            <span className="wk-chip">No activity entries today</span>
+            <span className="wk-chip">No activity entries on this day</span>
           ) : (
-            entries.slice(-3).reverse().map((entry) => (
-              <span className="wk-chip" key={entry.entryId}>
-                {entry.exerciseName} · {getStatusLabel(entry.status)}
-                {entry.durationMin !== null ? ` · ${entry.durationMin} min` : ""}
-              </span>
-            ))
+            entries
+              .slice(-3)
+              .reverse()
+              .map((entry) => (
+                <span className="wk-chip" key={entry.entryId}>
+                  {entry.exerciseName} · {STATUS_LABELS[entry.status]}
+                  {entry.durationMin !== null ? ` · ${entry.durationMin} min` : ""}
+                </span>
+              ))
           )}
         </div>
-        <Link to="/history" className="wk-link">
-          Go to history →
+        <Link to={`/history?date=${date}`} className="wk-link">
+          Review this day →
         </Link>
       </div>
 

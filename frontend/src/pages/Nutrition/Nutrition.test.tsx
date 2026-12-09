@@ -1,62 +1,220 @@
-
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import Nutrition from "./Nutrition";
+import { nutritionApi } from "../../api/nutrition.api";
+import { planApi } from "../../api/plan.api";
+import { ApiError } from "../../api/errors";
+import { DINNER_KEY, PLAN_ID, plan } from "../../test/fixtures";
+import type { FoodEntry, NutritionSummary } from "../../api/types";
 
-describe("Nutrition component", () => {
+vi.mock("../../api/nutrition.api", () => ({
+  nutritionApi: {
+    getFoodEntries: vi.fn(),
+    getNutritionSummary: vi.fn(),
+    searchFoods: vi.fn(),
+    createFoodEntry: vi.fn(),
+    updateFoodEntry: vi.fn(),
+    deleteFoodEntry: vi.fn(),
+    getRecentFoods: vi.fn(),
+    getSavedMeals: vi.fn(),
+    createSavedMeal: vi.fn(),
+    logSavedMeal: vi.fn(),
+  },
+}));
+vi.mock("../../api/plan.api", () => ({ planApi: { getPlanByDate: vi.fn() } }));
+
+const entry = (overrides: Partial<FoodEntry> = {}): FoodEntry => ({
+  entryId: "e1",
+  date: "2026-12-09",
+  mealSlot: "DINNER",
+  inputSource: "MANUAL",
+  foodId: null,
+  savedMealId: null,
+  planItemKey: null,
+  foodName: "Office pizza",
+  portionG: 200,
+  kcal: 500,
+  proteinG: 20,
+  fatG: 20,
+  carbsG: 60,
+  createdAt: "2026-12-09T12:00:00Z",
+  updatedAt: "2026-12-09T12:00:00Z",
+  ...overrides,
+});
+
+const summary = (consumedKcal: number, targetKcal: number | null): NutritionSummary => ({
+  date: "2026-12-09",
+  consumed: { kcal: consumedKcal, proteinG: 20, fatG: 20, carbsG: 60 },
+  target: { kcal: targetKcal, proteinG: 100, fatG: 70, carbsG: 250 },
+  remaining: { kcal: targetKcal === null ? null : targetKcal - consumedKcal, proteinG: 80, fatG: 50, carbsG: 190 },
+  entryCount: 1,
+});
+
+function renderPage(url = "/nutrition?date=2026-12-09") {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Nutrition />
+    </MemoryRouter>,
+  );
+}
+
+describe("Nutrition (US-05 to US-08)", () => {
   beforeEach(() => {
-    localStorage.clear();
+    vi.mocked(nutritionApi.getFoodEntries).mockResolvedValue([]);
+    vi.mocked(nutritionApi.getNutritionSummary).mockResolvedValue(summary(0, 2100));
+    vi.mocked(nutritionApi.getRecentFoods).mockResolvedValue([]);
+    vi.mocked(nutritionApi.getSavedMeals).mockResolvedValue([]);
+    vi.mocked(planApi.getPlanByDate).mockRejectedValue(new ApiError(404, "PLAN_NOT_FOUND", "No plan"));
   });
 
-  it("renders the nutrition heading", () => {
-    render(
-      <MemoryRouter>
-        <Nutrition />
-      </MemoryRouter>,
-    );
+  it("uses the target from the server, not a hard-coded value", async () => {
+    vi.mocked(nutritionApi.getFoodEntries).mockResolvedValue([entry()]);
+    vi.mocked(nutritionApi.getNutritionSummary).mockResolvedValue(summary(500, 2100));
+    renderPage();
 
-    expect(
-      screen.getByRole("heading", { name: "Nutrition" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("500 / 2,100 kcal")).toBeInTheDocument();
+    expect(screen.getByText("1,600 kcal left to reach your target")).toBeInTheDocument();
+    expect(screen.queryByText(/2,000/)).toBeNull();
   });
 
-  it("shows an empty diary for a new account", () => {
-    render(
-      <MemoryRouter>
-        <Nutrition />
-      </MemoryRouter>,
-    );
+  it("asks for a target when the profile has none", async () => {
+    vi.mocked(nutritionApi.getNutritionSummary).mockResolvedValue(summary(0, null));
+    renderPage();
 
-    expect(
-      screen.getByText("Your food diary is empty"),
-    ).toBeInTheDocument();
-
-    expect(
-      screen.queryByRole("heading", { name: "Breakfast" }),
-    ).not.toBeInTheDocument();
-
-    expect(
-      screen.queryByRole("heading", { name: "Dinner" }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(/set a daily energy target/i)).toBeInTheDocument();
   });
 
-  it("switches to manual entry", async () => {
+  it("searches only from 2 characters and logs a catalogue food with scaled values", async () => {
     const user = userEvent.setup();
+    vi.mocked(nutritionApi.searchFoods).mockResolvedValue({
+      providerStatus: "OK",
+      items: [
+        {
+          foodId: 4,
+          name: "Chicken breast, cooked",
+          source: "LOCAL",
+          kcalPer100g: 165,
+          proteinPer100g: 31,
+          fatPer100g: 3.6,
+          carbsPer100g: 0,
+          attribution: null,
+        },
+      ],
+    });
+    vi.mocked(nutritionApi.createFoodEntry).mockResolvedValue({ entry: entry(), recoveryRequired: null });
+    renderPage();
+    await screen.findByText(/your food diary is empty/i);
 
-    render(
-      <MemoryRouter>
-        <Nutrition />
-      </MemoryRouter>,
+    await user.type(screen.getByLabelText("Name or brand"), "c");
+    expect(nutritionApi.searchFoods).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Name or brand"), "hi");
+    await user.click(await screen.findByRole("button", { name: /chicken breast/i }));
+    await user.clear(screen.getByLabelText("Amount (g)"));
+    await user.type(screen.getByLabelText("Amount (g)"), "200");
+    await user.selectOptions(screen.getByLabelText("Meal"), "LUNCH");
+    await user.click(screen.getByRole("button", { name: "Add to diary" }));
+
+    expect(nutritionApi.searchFoods).toHaveBeenCalledWith("chi", 10);
+    expect(nutritionApi.createFoodEntry).toHaveBeenCalledWith({
+      date: "2026-12-09",
+      mealSlot: "LUNCH",
+      inputSource: "CATALOG",
+      foodId: 4,
+      planItemKey: null,
+      foodName: "Chicken breast, cooked",
+      portionG: 200,
+      kcal: 330,
+      proteinG: 62,
+      fatG: 7.2,
+      carbsG: 0,
+    });
+  });
+
+  it("offers manual entry when the food provider times out", async () => {
+    const user = userEvent.setup();
+    vi.mocked(nutritionApi.searchFoods).mockRejectedValue(
+      new ApiError(504, "PROVIDER_TIMEOUT", "Provider timed out"),
     );
+    renderPage();
+    await screen.findByText(/your food diary is empty/i);
 
-    await user.click(
-      screen.getByRole("button", { name: "Manual entry" }),
+    await user.type(screen.getByLabelText("Name or brand"), "quinoa");
+
+    expect(await screen.findByText(/you can enter the food manually/i)).toBeInTheDocument();
+  });
+
+  it("links an entry to the planned meal given in the URL and shows the recovery link", async () => {
+    const user = userEvent.setup();
+    vi.mocked(planApi.getPlanByDate).mockResolvedValueOnce(plan()).mockResolvedValue(plan({ recoveryRequired: true }));
+    vi.mocked(nutritionApi.createFoodEntry).mockResolvedValue({ entry: entry(), recoveryRequired: true });
+    renderPage(`/nutrition?date=2026-12-09&itemKey=${DINNER_KEY}`);
+
+    expect(await screen.findByLabelText("Planned meal")).toHaveValue(DINNER_KEY);
+    expect(screen.getByLabelText("Meal")).toHaveValue("DINNER");
+
+    await user.click(screen.getByRole("button", { name: "Manual entry" }));
+    await user.type(screen.getByLabelText("Food or meal name"), "Office pizza");
+    await user.type(screen.getByLabelText("Calories per 100 g"), "250");
+    await user.click(screen.getByRole("button", { name: "Add to diary" }));
+
+    expect(nutritionApi.createFoodEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ inputSource: "MANUAL", planItemKey: DINNER_KEY, kcal: 375 }),
     );
+    expect(await screen.findByRole("link", { name: /review plan adjustment/i })).toHaveAttribute(
+      "href",
+      `/recovery/${PLAN_ID}`,
+    );
+  });
 
-    expect(
-      screen.getByPlaceholderText("kcal"),
-    ).toBeInTheDocument();
+  it("corrects the portion of an entry and removes an entry", async () => {
+    const user = userEvent.setup();
+    vi.mocked(nutritionApi.getFoodEntries).mockResolvedValue([entry()]);
+    vi.mocked(nutritionApi.updateFoodEntry).mockResolvedValue({ entry: entry(), recoveryRequired: null });
+    vi.mocked(nutritionApi.deleteFoodEntry).mockResolvedValue(undefined);
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Correct Office pizza" }));
+    const portion = screen.getByLabelText("Portion of Office pizza, g");
+    await user.clear(portion);
+    await user.type(portion, "300");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(nutritionApi.updateFoodEntry).toHaveBeenCalledWith("e1", {
+      portionG: 300,
+      kcal: 750,
+      proteinG: 30,
+      fatG: 30,
+      carbsG: 90,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Remove Office pizza" }));
+    expect(nutritionApi.deleteFoodEntry).toHaveBeenCalledWith("e1");
+  });
+
+  it("logs a saved meal into the selected slot (US-08)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(nutritionApi.getSavedMeals).mockResolvedValue([
+      {
+        savedMealId: "s1",
+        name: "Usual breakfast",
+        createdAt: "2026-12-01T08:00:00Z",
+        items: [
+          { lineNo: 1, foodId: 12, foodName: "Eggs", portionG: 120, kcal: 172, proteinG: 15, fatG: 11, carbsG: 1 },
+        ],
+        totals: { kcal: 172, proteinG: 15, fatG: 11, carbsG: 1 },
+      },
+    ]);
+    vi.mocked(nutritionApi.logSavedMeal).mockResolvedValue([entry({ inputSource: "SAVED_MEAL" })]);
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Log saved meal Usual breakfast" }));
+
+    expect(nutritionApi.logSavedMeal).toHaveBeenCalledWith("s1", {
+      date: "2026-12-09",
+      mealSlot: "BREAKFAST",
+      planItemKey: null,
+    });
   });
 });
