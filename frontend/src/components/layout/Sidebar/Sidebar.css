@@ -106,6 +106,8 @@
 
 .sidebar-profile {
   display: flex;
+  text-decoration: none;
+  min-width: 0;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -132,12 +134,16 @@
 
 .profile-info {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 2px;
 }
 
 .profile-info strong {
   color: #233a30;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 600;
 }

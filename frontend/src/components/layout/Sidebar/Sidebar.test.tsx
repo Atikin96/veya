@@ -1,11 +1,29 @@
-
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import Sidebar from "./Sidebar";
+import { authState } from "../../../test/auth-mock";
+import { useAuth } from "../../../auth/AuthContext";
+
+vi.mock("../../../auth/AuthContext", () => ({ useAuth: vi.fn() }));
 
 describe("Sidebar component", () => {
+  beforeEach(() => {
+    vi.mocked(useAuth).mockReturnValue(authState());
+  });
+
+  it("shows the signed-in account instead of a hard-coded profile", () => {
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("user@example.com")).toBeInTheDocument();
+    expect(screen.queryByText("Anna K.")).toBeNull();
+  });
+
   it("renders all navigation links", () => {
     render(
       <MemoryRouter>
@@ -26,7 +44,7 @@ describe("Sidebar component", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getByRole("link", { name: "History" }),
+      screen.getByRole("link", { name: "Day review" }),
     ).toBeInTheDocument();
 
     expect(

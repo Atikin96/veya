@@ -1,8 +1,11 @@
-
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import "./Registration.css";
 import forest from "../../assets/images/forest.png";
-import { registerMockAccount } from "../../api/mock/mock-account.storage";
+import { authApi } from "../../api/auth.api";
+import { toApiError } from "../../api/errors";
+import type { ConsentDocument } from "../../api/types";
+import { useAuth } from "../../auth/AuthContext";
 import {
   Sprout,
   Utensils,
@@ -12,49 +15,68 @@ import {
   EyeOff,
   CircleCheck,
   ArrowRight,
-  ExternalLink,
 } from "lucide-react";
 
-type RegistrationProps = {
-  onCreate: () => void;
-  onSignIn: () => void;
-};
-
 type FormErrors = {
-  name?: string;
   email?: string;
   password?: string;
   confirmPassword?: string;
   age?: string;
-  terms?: string;
+  consents?: string;
+  form?: string;
 };
 
-function Registration({ onCreate, onSignIn }: RegistrationProps) {
-  const [name, setName] = useState("");
+/**
+ * US-01: registration with the explicit 18+ confirmation (Q8, Q13) and every current consent document (LEG-2, AQ-4:
+ * the API requires both the privacy notice and the health-data consent). The new account is signed in and continues
+ * with its profile (US-02). The password is only sent to the API; nothing is stored in the browser.
+ */
+function Registration() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
   const [isAdult, setIsAdult] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [healthConsent, setHealthConsent] = useState(false);
+  const [documents, setDocuments] = useState<ConsentDocument[]>([]);
+  const [documentsError, setDocumentsError] = useState("");
+  const [accepted, setAccepted] = useState<Record<number, boolean>>({});
 
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    authApi
+      .getConsentDocuments()
+      .then((docs) => {
+        if (active) setDocuments(docs);
+      })
+      .catch((error: unknown) => {
+        if (active) setDocumentsError(toApiError(error).message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const privacy = documents.filter((d) => d.consentType === "PRIVACY_NOTICE");
+  const health = documents.filter((d) => d.consentType === "HEALTH_DATA_CONSENT");
+
+  const toggle = (id: number, value: boolean) =>
+    setAccepted((current) => ({ ...current, [id]: value }));
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const newErrors: FormErrors = {};
+    const trimmedEmail = email.trim();
 
-    if (!name.trim()) {
-      newErrors.name = "Please enter your name.";
-    }
-
-    if (!email.trim()) {
+    if (!trimmedEmail) {
       newErrors.email = "Please enter your email.";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       newErrors.email = "Please enter a valid email address.";
     }
 
@@ -67,6 +89,8 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
     ) {
       newErrors.password =
         "Password must contain at least 8 characters, including letters and numbers.";
+    } else if (new TextEncoder().encode(password).length > 72) {
+      newErrors.password = "Password must not be longer than 72 bytes.";
     }
 
     if (!confirmPassword) {
@@ -79,8 +103,12 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
       newErrors.age = "You must confirm that you are 18 or older.";
     }
 
-    if (!acceptedTerms) {
-      newErrors.terms = "You must accept the Terms of Use and Privacy Policy.";
+    if (documents.length === 0) {
+      newErrors.consents =
+        "The consent documents could not be loaded. Please reload the page.";
+    } else if (documents.some((d) => !accepted[d.consentDocumentId])) {
+      newErrors.consents =
+        "Please accept the privacy notice and the health data consent to use VEYA.";
     }
 
     setErrors(newErrors);
@@ -92,22 +120,28 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
     setIsSubmitting(true);
 
     try {
-      await registerMockAccount({
-        name,
-        email,
+      await authApi.register({
+        email: trimmedEmail,
         password,
-        healthConsent,
+        adultConfirmed: true,
+        consentDocumentIds: documents.map((d) => d.consentDocumentId),
       });
-
-      onCreate();
+      await login(trimmedEmail, password);
+      navigate("/settings?tab=profile&welcome=1", { replace: true });
     } catch (error) {
-      setErrors((previous) => ({
-        ...previous,
-        email:
-          error instanceof Error
-            ? error.message
-            : "Unable to create your account.",
-      }));
+      const apiError = toApiError(error);
+      if (apiError.code === "EMAIL_ALREADY_REGISTERED") {
+        setErrors({
+          email: "An account with this email already exists. Sign in instead.",
+        });
+      } else {
+        setErrors({
+          email: apiError.fieldMessage("email"),
+          password: apiError.fieldMessage("password"),
+          consents: apiError.fieldMessage("consentDocumentIds"),
+          form: apiError.fieldErrors.length > 0 ? undefined : apiError.message,
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -125,9 +159,9 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
 
         <div className="rg-signin">
           <span>Already have an account?</span>
-          <button type="button" className="rg-signin-btn" onClick={onSignIn}>
+          <Link to="/login" className="rg-signin-btn">
             Sign in
-          </button>
+          </Link>
         </div>
       </header>
 
@@ -195,24 +229,14 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
             next step.
           </p>
 
-          <label htmlFor="rg-name">What should we call you?</label>
-          <input
-            id="rg-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
-            aria-invalid={Boolean(errors.name)}
-          />
-          {errors.name && <p className="rg-error">{errors.name}</p>}
-
           <label htmlFor="rg-email">Email</label>
           <input
             id="rg-email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="anna@example.com"
+            placeholder="you@example.com"
             aria-invalid={Boolean(errors.email)}
           />
           {errors.email && <p className="rg-error">{errors.email}</p>}
@@ -224,6 +248,7 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
                 <input
                   id="rg-password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a password"
@@ -249,6 +274,7 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
                 <input
                   id="rg-confirm-password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Repeat your password"
@@ -285,48 +311,50 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
             </label>
             {errors.age && <p className="rg-error">{errors.age}</p>}
 
-            <label className="rg-check">
-              <input
-                type="checkbox"
-                checked={acceptedTerms}
-                onChange={(e) => setAcceptedTerms(e.target.checked)}
-              />
-              I accept the Terms of Use and confirm that I have read the Privacy
-              Policy.
-            </label>
-            {errors.terms && <p className="rg-error">{errors.terms}</p>}
-
-            <div className="rg-links">
-              <a href="#">
-                Terms of Use <ExternalLink size={10} />
-              </a>
-              <a href="#">
-                Privacy Policy <ExternalLink size={10} />
-              </a>
-            </div>
+            {documentsError && (
+              <p className="rg-error" role="alert">
+                Consent documents unavailable: {documentsError}
+              </p>
+            )}
+            {privacy.map((doc) => (
+              <label className="rg-check" key={doc.consentDocumentId}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(accepted[doc.consentDocumentId])}
+                  onChange={(e) => toggle(doc.consentDocumentId, e.target.checked)}
+                />
+                I have read the privacy notice (version {doc.version}). {doc.summary}
+              </label>
+            ))}
           </div>
 
           <div className="rg-consent">
-            <label className="rg-check">
-              <input
-                type="checkbox"
-                checked={healthConsent}
-                onChange={(e) => setHealthConsent(e.target.checked)}
-              />
-              I give separate consent to process my health data: weight,
-              nutrition and physical activity, for personal planning in VEYA.
-            </label>
+            {health.map((doc) => (
+              <label className="rg-check" key={doc.consentDocumentId}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(accepted[doc.consentDocumentId])}
+                  onChange={(e) => toggle(doc.consentDocumentId, e.target.checked)}
+                />
+                I give separate, explicit consent to process my nutrition and
+                activity records for personal planning in VEYA (version{" "}
+                {doc.version}).
+              </label>
+            ))}
 
             <p>
-              Optional at this step. You can create an account without this
-              consent, but a personal plan will not be available. You can
-              withdraw consent in settings.
+              Both consents are required to use VEYA, because diary and workout
+              records may be health data. You can withdraw a consent later in
+              Settings.
             </p>
-
-            <a href="#">
-              Read the health data processing consent <ExternalLink size={10} />
-            </a>
+            {errors.consents && <p className="rg-error">{errors.consents}</p>}
           </div>
+
+          {errors.form && (
+            <p className="rg-error" role="alert">
+              {errors.form}
+            </p>
+          )}
 
           <div className="rg-bottom">
             <button type="submit" className="rg-create" disabled={isSubmitting}>
@@ -338,7 +366,7 @@ function Registration({ onCreate, onSignIn }: RegistrationProps) {
 
           <p className="rg-disclaimer">
             VEYA is an assistant for healthy adults, not a medical service. Not
-            intended for diagnosis or treatment. Mockup with example data.
+            intended for diagnosis or treatment.
           </p>
         </form>
       </main>

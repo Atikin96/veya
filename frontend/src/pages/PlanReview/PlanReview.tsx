@@ -39,9 +39,10 @@ function PlanReview() {
 
         const result =
           pending ??
-          (await recoveryApi.createRecoveryProposal(database.plan.planId, {
-            baseVersion: database.plan.activeVersion,
-          }));
+          (await recoveryApi.createRecoveryProposal(
+            database.plan.planId,
+            database.plan.activeVersion,
+          ));
 
         if (active) {
           setProposal(result);

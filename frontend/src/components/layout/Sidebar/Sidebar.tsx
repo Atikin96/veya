@@ -1,6 +1,7 @@
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useState } from "react";
 import "./Sidebar.css";
+import { useAuth } from "../../../auth/AuthContext";
 import {
   LayoutDashboard,
   Utensils,
@@ -11,19 +12,20 @@ import {
   Menu,
   X,
   Leaf,
-  CircleHelp,
 } from "lucide-react";
 
 const navigation = [
   { name: "Daily dashboard", path: "/", icon: LayoutDashboard },
   { name: "Nutrition", path: "/nutrition", icon: Utensils },
   { name: "Workouts", path: "/workouts", icon: Dumbbell },
-  { name: "History", path: "/history", icon: ChartNoAxesCombined },
+  { name: "Day review", path: "/history", icon: ChartNoAxesCombined },
   { name: "Settings", path: "/settings", icon: Settings },
 ];
 
 function Sidebar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { account } = useAuth();
+  const email = account?.email ?? "";
   return (
     <aside className="sidebar">
       <div className="sidebar-top">
@@ -65,17 +67,15 @@ function Sidebar() {
           <h4>At your own pace</h4>
           <p>Plans can change. No need to start over.</p>
         </div>
-        <button className="help-link">
-          <CircleHelp size={16} />
-          <span>Help and support</span>
-        </button>
-        <button className="sidebar-profile">
-          <span className="avatar">AK</span>
+        <Link to="/settings?tab=account" className="sidebar-profile">
+          <span className="avatar" aria-hidden="true">
+            {email.slice(0, 2).toUpperCase()}
+          </span>
           <span className="profile-info">
-            <strong>Anna K.</strong>
+            <strong>{email}</strong>
             <span>My account</span>
           </span>
-        </button>
+        </Link>
       </div>
     </aside>
   );

@@ -1,47 +1,55 @@
-
 import { apiClient } from "./client";
-import type { paths } from "../types/api/veya-api";
+import { session } from "./session";
+import type { Body, Res } from "./types";
 
-type RegisterRequest =
-  paths["/api/v1/auth/register"]["post"]["requestBody"]["content"]["application/json"];
-
-type RegisterResponse =
-  paths["/api/v1/auth/register"]["post"]["responses"][201]["content"]["application/json"];
-
-type LoginRequest =
-  paths["/api/v1/auth/login"]["post"]["requestBody"]["content"]["application/json"];
-
-type LoginResponse =
-  paths["/api/v1/auth/login"]["post"]["responses"][200]["content"]["application/json"];
-
-type ConsentDocumentsResponse =
-  paths["/api/v1/consent-documents"]["get"]["responses"][200]["content"]["application/json"];
+/** Identity operations (US-01, US-04, LEG-2, LEG-4). Types follow docs/api/openapi.yaml. */
 export const authApi = {
-  getConsentDocuments: async (): Promise<ConsentDocumentsResponse> => {
-    const response = await apiClient.get("/api/v1/consent-documents");
-    return response.data;
-  },
-  register: async (data: RegisterRequest): Promise<RegisterResponse> => {
-    const response = await apiClient.post<RegisterResponse>(
-      "/api/v1/auth/register",
-      data,
-    );
+  getConsentDocuments: async (): Promise<Res<"/api/v1/consent-documents", "get", 200>> =>
+    (await apiClient.get("/api/v1/consent-documents")).data,
 
-    return response.data;
-  },
+  register: async (
+    data: Body<"/api/v1/auth/register", "post">,
+  ): Promise<Res<"/api/v1/auth/register", "post", 201>> =>
+    (await apiClient.post("/api/v1/auth/register", data)).data,
 
-  login: async (data: LoginRequest): Promise<LoginResponse> => {
-    const response = await apiClient.post<LoginResponse>(
+  /** Signs in and keeps the access token for this browser tab. */
+  login: async (
+    data: Body<"/api/v1/auth/login", "post">,
+  ): Promise<Res<"/api/v1/auth/login", "post", 200>> => {
+    const response = await apiClient.post<Res<"/api/v1/auth/login", "post", 200>>(
       "/api/v1/auth/login",
       data,
     );
-
-    localStorage.setItem("accessToken", response.data.accessToken);
-
+    session.save(response.data.accessToken, response.data.expiresIn);
     return response.data;
   },
 
   logout: (): void => {
-    localStorage.removeItem("accessToken");
+    session.clear();
   },
+
+  getMe: async (): Promise<Res<"/api/v1/me", "get", 200>> =>
+    (await apiClient.get("/api/v1/me")).data,
+
+  exportMyData: async (): Promise<Res<"/api/v1/me/export", "get", 200>> =>
+    (await apiClient.get("/api/v1/me/export")).data,
+
+  /** US-04: permanent deletion; the session ends afterwards. */
+  deleteMyAccount: async (): Promise<void> => {
+    await apiClient.delete("/api/v1/me", { params: { confirm: true } });
+    session.clear();
+  },
+
+  listMyConsents: async (): Promise<Res<"/api/v1/me/consents", "get", 200>> =>
+    (await apiClient.get("/api/v1/me/consents")).data,
+
+  withdrawConsent: async (
+    consentId: string,
+  ): Promise<Res<"/api/v1/me/consents/{consentId}/withdrawal", "post", 200>> =>
+    (await apiClient.post(`/api/v1/me/consents/${consentId}/withdrawal`)).data,
+
+  grantConsent: async (
+    consentDocumentId: number,
+  ): Promise<Res<"/api/v1/me/consents", "post", 201>> =>
+    (await apiClient.post("/api/v1/me/consents", { consentDocumentId })).data,
 };

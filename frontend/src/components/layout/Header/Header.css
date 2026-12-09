@@ -142,3 +142,18 @@
     display: none;
   }
 }
+.header-account {
+  align-self: center;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}
+
+@media (max-width: 480px) {
+  .header-account {
+    display: none;
+  }
+}

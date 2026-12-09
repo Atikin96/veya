@@ -97,10 +97,7 @@ function Nutrition() {
 
     const search = async () => {
       try {
-        const result = await nutritionApi.searchFoods({
-          q: searchQuery,
-          limit: 10,
-        });
+        const result = await nutritionApi.searchFoods(searchQuery, 10);
 
         if (active) {
           setFoods(result.items);

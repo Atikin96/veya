@@ -1,84 +1,23 @@
-
 import { apiClient } from "./client";
-import type { paths } from "../types/api/veya-api";
-import { mockRecoveryApi } from "./mock/mock-recovery.api";
+import type { Body, Res } from "./types";
 
-type CreateRecoveryProposalRequest =
-  NonNullable<
-    paths["/api/v1/plans/{planId}/recovery-proposals"]["post"]["requestBody"]
-  >["content"]["application/json"];
-
-type CreateRecoveryProposalResponse =
-  paths["/api/v1/plans/{planId}/recovery-proposals"]["post"]["responses"][201]["content"]["application/json"];
-
-type RecoveryProposalResponse =
-  paths["/api/v1/recovery-proposals/{proposalId}"]["get"]["responses"][200]["content"]["application/json"];
-
-type DecideRecoveryProposalRequest =
-  paths["/api/v1/recovery-proposals/{proposalId}/decision"]["post"]["requestBody"]["content"]["application/json"];
-
-type DecideRecoveryProposalResponse =
-  paths["/api/v1/recovery-proposals/{proposalId}/decision"]["post"]["responses"][200]["content"]["application/json"];
-
-type OpenDeviationsResponse =
-  paths["/api/v1/plans/{planId}/deviations"]["get"]["responses"][200]["content"]["application/json"];
-
-const useMockApi = import.meta.env.VITE_USE_MOCK_API === "true";
-
+/** Dynamic Plan Recovery (US-16 to US-19). */
 export const recoveryApi = {
+  /** Stores a new proposal for the active version; 422 RECOVERY_NOT_FEASIBLE carries blockingConstraints. */
   createRecoveryProposal: async (
     planId: string,
-    data?: CreateRecoveryProposalRequest,
-  ): Promise<CreateRecoveryProposalResponse> => {
-    if (useMockApi) {
-      return mockRecoveryApi.createRecoveryProposal(planId, data);
-    }
-
-    const response = await apiClient.post(
-      `/api/v1/plans/${planId}/recovery-proposals`,
-      data ?? {},
-    );
-
-    return response.data;
-  },
+    baseVersion: number,
+  ): Promise<Res<"/api/v1/plans/{planId}/recovery-proposals", "post", 201>> =>
+    (await apiClient.post(`/api/v1/plans/${planId}/recovery-proposals`, { baseVersion })).data,
 
   getRecoveryProposal: async (
     proposalId: string,
-  ): Promise<RecoveryProposalResponse> => {
-    if (useMockApi) {
-      return mockRecoveryApi.getRecoveryProposal(proposalId);
-    }
-
-    const response = await apiClient.get(
-      `/api/v1/recovery-proposals/${proposalId}`,
-    );
-
-    return response.data;
-  },
+  ): Promise<Res<"/api/v1/recovery-proposals/{proposalId}", "get", 200>> =>
+    (await apiClient.get(`/api/v1/recovery-proposals/${proposalId}`)).data,
 
   decideRecoveryProposal: async (
     proposalId: string,
-    data: DecideRecoveryProposalRequest,
-  ): Promise<DecideRecoveryProposalResponse> => {
-    if (useMockApi) {
-      return mockRecoveryApi.decideRecoveryProposal(proposalId, data);
-    }
-
-    const response = await apiClient.post(
-      `/api/v1/recovery-proposals/${proposalId}/decision`,
-      data,
-    );
-
-    return response.data;
-  },
-
-  getOpenDeviations: async (
-    planId: string,
-  ): Promise<OpenDeviationsResponse> => {
-    const response = await apiClient.get(
-      `/api/v1/plans/${planId}/deviations`,
-    );
-
-    return response.data;
-  },
+    data: Body<"/api/v1/recovery-proposals/{proposalId}/decision", "post">,
+  ): Promise<Res<"/api/v1/recovery-proposals/{proposalId}/decision", "post", 200>> =>
+    (await apiClient.post(`/api/v1/recovery-proposals/${proposalId}/decision`, data)).data,
 };

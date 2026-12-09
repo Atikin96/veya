@@ -1,21 +1,24 @@
-
 import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import "../Registration/Registration.css";
 import "./Login.css";
-import { loginMockAccount } from "../../api/mock/mock-account.storage";
 import { Sprout, Eye, EyeOff, ArrowRight } from "lucide-react";
-
-type LoginProps = {
-  onLogin: () => void;
-  onGoRegister: () => void;
-};
+import { useAuth } from "../../auth/AuthContext";
+import { toApiError } from "../../api/errors";
 
 type LoginErrors = {
   email?: string;
   password?: string;
+  form?: string;
 };
 
-function Login({ onLogin, onGoRegister }: LoginProps) {
+/** US-01: sign-in against POST /api/v1/auth/login; the same message for unknown e-mail and wrong password. */
+function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from ?? "/";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -29,7 +32,7 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
 
     if (!email.trim()) {
       newErrors.email = "Please enter your email.";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       newErrors.email = "Please enter a valid email address.";
     }
 
@@ -46,14 +49,15 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
     setIsSubmitting(true);
 
     try {
-      await loginMockAccount(email, password);
-      onLogin();
+      await login(email.trim(), password);
+      navigate(from === "/login" ? "/" : from, { replace: true });
     } catch (error) {
+      const apiError = toApiError(error);
       setErrors({
-        password:
-          error instanceof Error
-            ? error.message
-            : "Unable to sign in.",
+        form:
+          apiError.code === "INVALID_CREDENTIALS"
+            ? "Incorrect email or password."
+            : apiError.message,
       });
     } finally {
       setIsSubmitting(false);
@@ -72,13 +76,9 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
 
         <div className="rg-signin">
           <span>New to VEYA?</span>
-          <button
-            type="button"
-            className="rg-signin-btn"
-            onClick={onGoRegister}
-          >
+          <Link to="/register" className="rg-signin-btn">
             Create account
-          </button>
+          </Link>
         </div>
       </header>
 
@@ -94,12 +94,13 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
           <input
             id="login-email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
-              setErrors((prev) => ({ ...prev, email: undefined }));
+              setErrors((prev) => ({ ...prev, email: undefined, form: undefined }));
             }}
-            placeholder="anna@example.com"
+            placeholder="you@example.com"
             aria-invalid={Boolean(errors.email)}
           />
 
@@ -111,10 +112,11 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
             <input
               id="login-password"
               type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                setErrors((prev) => ({ ...prev, password: undefined }));
+                setErrors((prev) => ({ ...prev, password: undefined, form: undefined }));
               }}
               aria-invalid={Boolean(errors.password)}
             />
@@ -133,24 +135,25 @@ function Login({ onLogin, onGoRegister }: LoginProps) {
             <p className="rg-error">{errors.password}</p>
           )}
 
+          {errors.form && (
+            <p className="rg-error" role="alert">
+              {errors.form}
+            </p>
+          )}
+
           <div className="rg-bottom">
             <button type="submit" className="rg-create" disabled={isSubmitting}>
               <ArrowRight size={14} />
               {isSubmitting ? "Signing in..." : "Sign in"}
             </button>
 
-            <button
-              type="button"
-              className="lg-link"
-              onClick={onGoRegister}
-            >
+            <Link to="/register" className="lg-link">
               Create an account
-            </button>
+            </Link>
           </div>
 
           <p className="rg-disclaimer">
             VEYA is an assistant for healthy adults, not a medical service.
-            Mockup with example data.
           </p>
         </form>
       </main>

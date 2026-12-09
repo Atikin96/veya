@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import dinner from "../../assets/images/dinner.png";
 import { readMockDatabase } from "../../api/mock/mock-storage";
-import { getCurrentMockAccount } from "../../api/mock/mock-account.storage";
+import { useAuth } from "../../auth/AuthContext";
 
 const targetMacros = {
   kcal: 2000,
@@ -42,8 +42,8 @@ function Dashboard() {
 
   const plan = database.plan;
   const hasPlan = plan.items.length > 0;
-  const account = getCurrentMockAccount();
-  const displayName = account?.name.split(" ")[0] || "there";
+  const { account } = useAuth();
+  const displayName = account?.email ?? "there";
 
   const isNewUser =
     database.foodEntries.length === 0 && plan.items.length === 0;

@@ -1,11 +1,16 @@
-
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Header from "./Header";
+import { authState } from "../../../test/auth-mock";
+import { useAuth } from "../../../auth/AuthContext";
+
+vi.mock("../../../auth/AuthContext", () => ({ useAuth: vi.fn() }));
 
 describe("Header component", () => {
-  it("renders the current page name", () => {
+  it("renders the current page name and the signed-in email", () => {
+    vi.mocked(useAuth).mockReturnValue(authState());
     render(
       <MemoryRouter initialEntries={["/"]}>
         <Header />
@@ -13,29 +18,31 @@ describe("Header component", () => {
     );
 
     expect(screen.getByText("Daily dashboard")).toBeInTheDocument();
+    expect(screen.getByText("user@example.com")).toBeInTheDocument();
   });
 
-  it("renders the notification button", () => {
+  it("signs out through the auth context", async () => {
+    const state = authState();
+    vi.mocked(useAuth).mockReturnValue(state);
     render(
       <MemoryRouter>
         <Header />
       </MemoryRouter>,
     );
 
-    expect(
-      screen.getByRole("button", { name: "Notifications" }),
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /sign out/i }));
+    expect(state.logout).toHaveBeenCalledOnce();
   });
 
-  it("renders the language selection button", () => {
+  it("has no features outside the BA (notifications, language switch)", () => {
+    vi.mocked(useAuth).mockReturnValue(authState());
     render(
       <MemoryRouter>
         <Header />
       </MemoryRouter>,
     );
 
-    expect(
-      screen.getByRole("button", { name: "Select language" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Select language" })).toBeNull();
   });
 });

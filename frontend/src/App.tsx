@@ -1,7 +1,5 @@
-
 import "./App.css";
-import { useState } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/layout/AppLayout";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Nutrition from "./pages/Nutrition/Nutrition";
@@ -13,50 +11,62 @@ import History from "./pages/History/History";
 import Settings from "./pages/Settings/Settings";
 import Registration from "./pages/Registration/Registration";
 import Login from "./pages/Login/Login";
-import { getCurrentMockAccount } from "./api/mock/mock-account.storage";
+import { AuthProvider, useAuth } from "./auth/AuthContext";
+import RequireAuth from "./auth/RequireAuth";
+import type { ReactNode } from "react";
+
+/** Sign-in and registration are only for visitors; a signed-in user goes to the dashboard. */
+function PublicOnly({ children }: { children: ReactNode }) {
+  const { status } = useAuth();
+  return status === "authenticated" ? <Navigate to="/" replace /> : <>{children}</>;
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          <PublicOnly>
+            <Login />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <PublicOnly>
+            <Registration />
+          </PublicOnly>
+        }
+      />
+      <Route
+        element={
+          <RequireAuth>
+            <AppLayout />
+          </RequireAuth>
+        }
+      >
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/nutrition" element={<Nutrition />} />
+        <Route path="/plan/create" element={<PlanCreate />} />
+        <Route path="/plan/:planId/items/:itemKey/replace" element={<ReplaceDinner />} />
+        <Route path="/recovery/:planId" element={<PlanReview />} />
+        <Route path="/workouts" element={<Workouts />} />
+        <Route path="/history" element={<History />} />
+        <Route path="/settings" element={<Settings />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(
-    () => getCurrentMockAccount() !== null,
-  );
-  const [screen, setScreen] = useState<"register" | "login">("register");
-
-  const handleAuthentication = () => {
-    setIsAuthenticated(true);
-  };
-
-  if (!isAuthenticated) {
-    if (screen === "login") {
-      return (
-        <Login
-          onLogin={handleAuthentication}
-          onGoRegister={() => setScreen("register")}
-        />
-      );
-    }
-
-    return (
-      <Registration
-        onCreate={handleAuthentication}
-        onSignIn={() => setScreen("login")}
-      />
-    );
-  }
-
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/nutrition" element={<Nutrition />} />
-          <Route path="/nutrition/replace-dinner" element={<ReplaceDinner />} />
-          <Route path="/nutrition/plan-review" element={<PlanReview />} />
-          <Route path="/plan/create" element={<PlanCreate />} />
-          <Route path="/workouts" element={<Workouts />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/settings" element={<Settings />} />
-        </Route>
-      </Routes>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

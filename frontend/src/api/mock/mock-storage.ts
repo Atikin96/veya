@@ -1,6 +1,5 @@
 
 import type { components } from "../../types/api/veya-api";
-import { getCurrentMockAccount } from "./mock-account.storage";
 
 type Plan = components["schemas"]["Plan"];
 type FoodEntry = components["schemas"]["FoodEntry"];
@@ -19,11 +18,7 @@ export interface MockDatabase {
 const STORAGE_KEY = "veya.mock-api.v1";
 
 function getStorageKey(): string {
-  const account = getCurrentMockAccount();
-
-  return account
-    ? `${STORAGE_KEY}.${account.id}`
-    : STORAGE_KEY;
+  return STORAGE_KEY;
 }
 
 function getToday(): string {
