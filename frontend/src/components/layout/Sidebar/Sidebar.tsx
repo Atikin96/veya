@@ -4,6 +4,7 @@ import "./Sidebar.css";
 import { useAuth } from "../../../auth/AuthContext";
 import {
   LayoutDashboard,
+  CalendarDays,
   Utensils,
   Dumbbell,
   ChartNoAxesCombined,
@@ -16,6 +17,7 @@ import {
 
 const navigation = [
   { name: "Daily dashboard", path: "/", icon: LayoutDashboard },
+  { name: "My plan", path: "/plan", icon: CalendarDays },
   { name: "Nutrition", path: "/nutrition", icon: Utensils },
   { name: "Workouts", path: "/workouts", icon: Dumbbell },
   { name: "Day review", path: "/history", icon: ChartNoAxesCombined },

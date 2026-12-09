@@ -7,7 +7,7 @@ const navigation = [
   { name: "Daily dashboard", path: "/" },
   { name: "Nutrition", path: "/nutrition" },
   { name: "Create plan", path: "/plan/create" },
-  { name: "Replace item", path: "/plan" },
+  { name: "Day plan", path: "/plan" },
   { name: "Plan recovery", path: "/recovery" },
   { name: "Workouts", path: "/workouts" },
   { name: "Day review", path: "/history" },

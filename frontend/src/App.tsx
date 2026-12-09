@@ -3,7 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/layout/AppLayout";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Nutrition from "./pages/Nutrition/Nutrition";
-import ReplaceDinner from "./pages/ReplaceDinner/ReplaceDinner";
+import ReplaceItem from "./pages/ReplaceItem/ReplaceItem";
+import PlanDay from "./pages/PlanDay/PlanDay";
 import PlanReview from "./pages/PlanReview/PlanReview";
 import PlanCreate from "./pages/PlanCreate/PlanCreate";
 import Workouts from "./pages/Workouts/Workouts";
@@ -49,8 +50,9 @@ export function AppRoutes() {
       >
         <Route path="/" element={<Dashboard />} />
         <Route path="/nutrition" element={<Nutrition />} />
+        <Route path="/plan" element={<PlanDay />} />
         <Route path="/plan/create" element={<PlanCreate />} />
-        <Route path="/plan/:planId/items/:itemKey/replace" element={<ReplaceDinner />} />
+        <Route path="/plan/:planId/items/:itemKey/replace" element={<ReplaceItem />} />
         <Route path="/recovery/:planId" element={<PlanReview />} />
         <Route path="/workouts" element={<Workouts />} />
         <Route path="/history" element={<History />} />

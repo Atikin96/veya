@@ -362,3 +362,74 @@
     gap: 9px;
   }
 }
+
+.pc-date input {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.pc-slot-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 13px;
+}
+
+.pc-slot-toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+input.pc-time {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 4px 6px;
+}
+
+.pc-add-button,
+.pc-remove-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pc-workout-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.pc-workout-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pc-workout-fields select,
+.pc-workout-fields input {
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+@media (max-width: 600px) {
+  .pc-workout-fields {
+    grid-template-columns: 1fr;
+  }
+}
