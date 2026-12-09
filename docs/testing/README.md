@@ -94,7 +94,9 @@ lines ≥ 80 % and branches ≥ 70 %. Verified that it fails: `./mvnw jacoco:che
 configured thresholds → exit code 0 ("All coverage checks have been met").
 
 Open the HTML report after a build: `backend/target/site/jacoco/index.html` (also `jacoco.xml`, `jacoco.csv`); in CI it
-is the downloadable artifact **`jacoco-coverage-report`**.
+is the downloadable artifact **`jacoco-coverage-report`**. A permanent copy for commit `97c2ae3` (no sign-in needed):
+[JaCoCo report](https://github.com/Atikin96/veya/releases/download/assessed-main-2026-12-03/ci-run-45391042348-attempt2-RERUN-2026-12-09-jacoco-coverage-report.zip)
+in the [Automated Tests evidence release](https://github.com/Atikin96/veya/releases/tag/assessed-main-2026-12-03) (see §6).
 
 Known gaps (lowest branch coverage): `activity.infrastructure` and `nutrition.infrastructure` (50 %, 1 of 2 branches -
 the `null` branch of LIKE escaping for an omitted search text), `planning.web` (60 %, null handling of optional request
@@ -118,6 +120,24 @@ Evidence: [CI run 45391042348](https://github.com/Atikin96/veya/actions/runs/453
 the downloaded artifacts contain 264 tests (0 failures, 0 errors, 0 skipped) and the JaCoCo report with the same
 coverage as locally (95.0 % / 82.8 % overall, 95.2 % / 86.0 % business logic); the `image` job built the Docker image,
 started PostgreSQL + API and passed the end-to-end smoke test in PowerShell 7 on Linux.
+The workflow file at the tested commit: [`backend.yml` @ `97c2ae3`](https://github.com/Atikin96/veya/blob/97c2ae33d9e1c2401f6bc76c494e11419412ca69/.github/workflows/backend.yml).
+
+**Preserved evidence (2026-12-09).** The run's artifacts had a 14-day retention and were deleted by GitHub (they cannot
+be restored). The run was therefore re-run on 2026-12-09 (*attempt 2* of the same run: same commit `97c2ae3`, same
+workflow, all 3 jobs green) and its regenerated reports, together with the unchanged original job logs of 2026-11-24,
+are kept permanently in the GitHub Release
+[**Automated Tests evidence**](https://github.com/Atikin96/veya/releases/tag/assessed-main-2026-12-03):
+
+| File | Kind |
+|---|---|
+| [`…attempt2-RERUN-2026-12-09-test-reports.zip`](https://github.com/Atikin96/veya/releases/download/assessed-main-2026-12-03/ci-run-45391042348-attempt2-RERUN-2026-12-09-test-reports.zip) | regenerated surefire reports: 30 files, 264 tests, 0 failures/errors/skipped |
+| [`…attempt2-RERUN-2026-12-09-jacoco-coverage-report.zip`](https://github.com/Atikin96/veya/releases/download/assessed-main-2026-12-03/ci-run-45391042348-attempt2-RERUN-2026-12-09-jacoco-coverage-report.zip) | regenerated JaCoCo HTML/XML/CSV: 95.0 % / 82.8 % overall, 95.2 % / 86.0 % business logic (identical to §5) |
+| [`…attempt1-ORIGINAL-2026-11-24-job-logs.zip`](https://github.com/Atikin96/veya/releases/download/assessed-main-2026-12-03/ci-run-45391042348-attempt1-ORIGINAL-2026-11-24-job-logs.zip) | original job logs (73 unit / 264 tests, coverage gate met, smoke test passed) |
+| [`…attempt2-RERUN-2026-12-09-job-logs.zip`](https://github.com/Atikin96/veya/releases/download/assessed-main-2026-12-03/ci-run-45391042348-attempt2-RERUN-2026-12-09-job-logs.zip) | job logs of the re-run |
+| [`EVIDENCE-PROVENANCE.md`](https://github.com/Atikin96/veya/releases/download/assessed-main-2026-12-03/EVIDENCE-PROVENANCE.md), [`SHA256SUMS.txt`](https://github.com/Atikin96/veya/releases/download/assessed-main-2026-12-03/SHA256SUMS.txt) | provenance and checksums (the report archives are byte-identical to the GitHub artifact digests) |
+
+The same suite was also reproduced locally on 2026-12-09 from a clean checkout of `97c2ae3` (JDK 21.0.11, Docker
+Desktop) with identical results.
 
 ## 7. Defects found by the tests (and fixed)
 
