@@ -1,5 +1,5 @@
 import "./App.css";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AppLayout from "./components/layout/AppLayout";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Nutrition from "./pages/Nutrition/Nutrition";
@@ -14,12 +14,26 @@ import Registration from "./pages/Registration/Registration";
 import Login from "./pages/Login/Login";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import RequireAuth from "./auth/RequireAuth";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-/** Sign-in and registration are only for visitors; a signed-in user goes to the dashboard. */
-function PublicOnly({ children }: { children: ReactNode }) {
+/**
+ * Sign-in and registration are only for visitors: a user who is already signed in when opening them is sent on (to
+ * the page that required sign-in, or the dashboard). When the sign-in happens on the page itself, the page navigates
+ * on its own - Login back to the requested page, Registration on to the profile (US-01) - so this guard must not
+ * race it with a redirect to the dashboard.
+ */
+export function PublicOnly({ children }: { children: ReactNode }) {
   const { status } = useAuth();
-  return status === "authenticated" ? <Navigate to="/" replace /> : <>{children}</>;
+  const location = useLocation();
+  const [visitor, setVisitor] = useState(status === "anonymous");
+  if (status === "anonymous" && !visitor) {
+    setVisitor(true); // state derived during render: the page was shown to a signed-out visitor
+  }
+  if (status === "authenticated" && !visitor) {
+    const from = (location.state as { from?: string } | null)?.from;
+    return <Navigate to={from && from !== "/login" ? from : "/"} replace />;
+  }
+  return <>{children}</>;
 }
 
 export function AppRoutes() {

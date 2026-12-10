@@ -15,7 +15,7 @@
 
 .wk-heading p {
   margin: 0 0 10px;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 
@@ -57,7 +57,7 @@
   border: 1px solid #e2e8e0;
   border-radius: 20px;
   background: #fff;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
@@ -114,7 +114,7 @@
 
 .wk-pill.planned {
   background: #f1f4f0;
-  color: #738078;
+  color: #626d66;
 }
 
 .wk-pill.completed {
@@ -137,7 +137,7 @@
 }
 
 .wk-workout-top span {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -150,7 +150,7 @@
   margin: 18px 0 16px;
   padding-bottom: 16px;
   border-bottom: 1px solid #edf1eb;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   line-height: 1.5;
 }
@@ -160,14 +160,14 @@
   align-items: center;
   gap: 14px;
   padding: 10px 0;
-  color: #738078;
+  color: #626d66;
 }
 
 .wk-circle {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  border: 1.5px solid #738078;
+  border: 1.5px solid #626d66;
   border-radius: 50%;
   box-sizing: border-box;
 }
@@ -266,7 +266,7 @@
 }
 
 .wk-done div span {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -336,7 +336,7 @@
 
 .wk-text {
   margin: 0 0 14px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   line-height: 1.5;
 }
@@ -347,7 +347,7 @@
   padding: 4px 10px;
   border-radius: 6px;
   background: #fbf0d9;
-  color: #946d2b;
+  color: #8a6628;
   font-size: 10px;
   font-weight: 600;
 }
@@ -359,7 +359,7 @@
 
 .wk-small {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
   line-height: 1.5;
 }
@@ -414,7 +414,7 @@
   position: absolute;
   top: 14px;
   right: 12px;
-  color: #738078;
+  color: #626d66;
   pointer-events: none;
 }
 
@@ -450,7 +450,7 @@
 }
 
 .wk-ex-top span {
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 
@@ -465,7 +465,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -486,7 +486,7 @@
 
 .wk-footer {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 

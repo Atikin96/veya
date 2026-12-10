@@ -10,7 +10,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -23,12 +23,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
 .rp-breadcrumbs a {
-  color: #738078;
+  color: #626d66;
   text-decoration: none;
 }
 
@@ -56,7 +56,7 @@
 
 .rp-heading p {
   margin: 8px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 
@@ -130,7 +130,7 @@
 
 .rp-small {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   line-height: 1.5;
 }
@@ -149,7 +149,7 @@
 .rp-label {
   display: block;
   margin-bottom: 12px;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
   font-weight: 600;
 }
@@ -169,7 +169,7 @@
 
 .rp-current-kcal {
   margin: 0 0 10px;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 
@@ -209,7 +209,7 @@
 }
 
 .rp-options-head span {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   font-weight: 600;
 }
@@ -264,7 +264,7 @@
 }
 
 .rp-option-info span {
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 
@@ -272,7 +272,7 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 
@@ -297,7 +297,7 @@
   display: block;
   width: 16px;
   height: 16px;
-  border: 1.5px solid #738078;
+  border: 1.5px solid #626d66;
   border-radius: 50%;
   box-sizing: border-box;
 }
@@ -312,7 +312,7 @@
   align-items: center;
   justify-content: space-between;
   margin: 18px 0 14px;
-  color: #738078;
+  color: #626d66;
 }
 
 .rp-compare span {
@@ -334,7 +334,7 @@
   margin-bottom: 14px;
   padding-bottom: 14px;
   border-bottom: 1px solid #edf1eb;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -395,14 +395,14 @@
 
 .rp-recipe-body p {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   line-height: 1.6;
 }
 
 .rp-footer {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 

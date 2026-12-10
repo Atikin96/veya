@@ -22,7 +22,7 @@
 
 .st-heading p {
   margin: 8px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 
@@ -54,7 +54,7 @@
   border: 1px solid #e2e8e0;
   border-radius: 20px;
   background: #fff;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
@@ -115,7 +115,7 @@
 
 .st-small {
   margin: 14px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
   line-height: 1.5;
 }
@@ -174,7 +174,7 @@
   position: absolute;
   top: 13px;
   right: 12px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   font-style: normal;
   pointer-events: none;
@@ -184,7 +184,7 @@
   position: absolute;
   top: 14px;
   right: 12px;
-  color: #738078;
+  color: #626d66;
   pointer-events: none;
 }
 
@@ -213,13 +213,13 @@
 
 .st-chip.gray {
   background: #e4ebe2;
-  color: #738078;
+  color: #626d66;
   font-weight: 500;
 }
 
 .st-chip.yellow {
   background: #fbf0d9;
-  color: #946d2b;
+  color: #8a6628;
 }
 
 /* Account */
@@ -277,7 +277,7 @@
   border: none;
   border-radius: 9px;
   background: #fbeae6;
-  color: #b4533f;
+  color: #ab4f3c;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -360,13 +360,13 @@
 }
 
 .st-consent span {
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 
 .st-text-small {
   margin: 0 0 14px;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
   line-height: 1.5;
 }
@@ -399,14 +399,14 @@
 
 .st-note p {
   margin: 6px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
   line-height: 1.6;
 }
 
 .st-footer {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 

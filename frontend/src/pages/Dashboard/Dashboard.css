@@ -21,7 +21,7 @@
 
 .dashboard-heading p {
   margin: 6px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 13px;
 }
 
@@ -64,7 +64,7 @@
 
 .selected-date {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
   font-weight: 500;
 }
@@ -87,7 +87,7 @@
   border: 1px solid #e2e8e0;
   border-radius: 10px;
   background-color: #fff;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
@@ -144,7 +144,7 @@
 
 .recovery-card-icon {
   flex-shrink: 0;
-  color: #946d2b;
+  color: #8a6628;
 }
 
 .recovery-card-heading {
@@ -165,7 +165,7 @@
 
 .recovery-card-heading p {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
   line-height: 1.45;
 }
@@ -249,11 +249,11 @@
 }
 .meal-status.planned {
   background-color: #f1f4f0;
-  color: #738078;
+  color: #626d66;
 }
 .meal-status.over {
   background-color: #fbf0d9;
-  color: #946d2b;
+  color: #8a6628;
 }
 
 .calories-info {
@@ -309,7 +309,7 @@
 
 .calories-chart-center span {
   margin-top: 2px;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 
@@ -320,7 +320,7 @@
 }
 
 .remaining-info span {
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 
@@ -343,7 +343,7 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 
@@ -407,18 +407,18 @@
 }
 
 .meal-hour {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
 .meal-description {
   margin: 8px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
 .meal-warning {
-  color: #946d2b;
+  color: #8a6628;
 }
 
 .meal-side {
@@ -436,7 +436,7 @@
 
 .meals-footer {
   margin: 16px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -466,7 +466,7 @@
 
 .workout p {
   margin: 6px 0 14px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -512,13 +512,13 @@
 
 .activity-row p {
   margin: 3px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
 .activity-caption {
   margin: 8px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 .dashboard-next {
@@ -570,7 +570,7 @@
 
 .next-meal-info p {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 .outline-button.with-icon {
@@ -608,7 +608,7 @@
 
 .plans-text {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -652,7 +652,7 @@
 
 .dashboard-footer p {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 @media (max-width: 1100px) {
@@ -839,7 +839,7 @@
 .welcome-card > p {
   max-width: 580px;
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 14px;
   line-height: 1.7;
 }
@@ -877,7 +877,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 

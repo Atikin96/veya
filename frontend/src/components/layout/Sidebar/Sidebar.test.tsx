@@ -24,6 +24,20 @@ describe("Sidebar component", () => {
     expect(screen.queryByText("Anna K.")).toBeNull();
   });
 
+  it("links the account card to the tab with export, consents and deletion", () => {
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    // regression: "?tab=account" is not a Settings tab and fell back to the profile tab
+    expect(screen.getByRole("link", { name: /my account/i })).toHaveAttribute(
+      "href",
+      "/settings?tab=privacy",
+    );
+  });
+
   it("renders all navigation links", () => {
     render(
       <MemoryRouter>

@@ -21,7 +21,7 @@
 
 .nt-heading p {
   margin: 8px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .nt-stat span {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -141,7 +141,7 @@
 }
 
 .nt-meal-top span {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -171,7 +171,7 @@
 
 .nt-pill.planned {
   background: #f1f4f0;
-  color: #738078;
+  color: #626d66;
 }
 
 .nt-meal h4 {
@@ -182,7 +182,7 @@
 
 .nt-meal p {
   margin: 6px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -191,7 +191,7 @@
   justify-content: space-between;
   align-items: center;
   margin-top: 14px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -201,7 +201,7 @@
 }
 
 .nt-warning {
-  color: #946d2b;
+  color: #8a6628;
 }
 
 .nt-note {
@@ -220,7 +220,7 @@
 
 .nt-note p {
   margin: 4px 0 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -246,7 +246,7 @@
 
 .nt-text {
   margin: 0 0 14px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -280,7 +280,7 @@
   position: absolute;
   top: 14px;
   right: 12px;
-  color: #738078;
+  color: #626d66;
 }
 
 .nt-tabs {
@@ -297,7 +297,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
   cursor: pointer;
 }
@@ -310,7 +310,7 @@
 
 .nt-hint {
   margin: 0 0 10px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -322,7 +322,7 @@
   padding: 12px 14px;
   border: 1px solid #e2e8e0;
   border-radius: 10px;
-  color: #738078;
+  color: #626d66;
 }
 
 .nt-result.active {
@@ -339,7 +339,7 @@
 }
 
 .nt-result span {
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 
@@ -355,7 +355,7 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -396,7 +396,7 @@
 .nt-disclaimer,
 .nt-footer {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -467,7 +467,7 @@ button.nt-result {
 }
 
 .nt-entry span {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 

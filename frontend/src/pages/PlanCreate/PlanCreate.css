@@ -41,7 +41,7 @@
 .pc-heading p,
 .pc-section-heading p {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -88,7 +88,7 @@
 
 .pc-intro p {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -159,7 +159,7 @@
 }
 
 .pc-meal-title > span {
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 
@@ -171,7 +171,7 @@
 }
 
 .pc-time {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
   white-space: nowrap;
 }
@@ -184,7 +184,7 @@
   padding: 12px 0;
   border-top: 1px solid #edf1eb;
   border-bottom: 1px solid #edf1eb;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
 }
 
@@ -223,7 +223,7 @@
 
 .pc-summary-caption {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -241,7 +241,7 @@
 }
 
 .pc-calories span {
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -257,7 +257,7 @@
 .pc-macro-list > div {
   display: flex;
   justify-content: space-between;
-  color: #738078;
+  color: #626d66;
   font-size: 11px;
 }
 
@@ -280,7 +280,7 @@
 
 .pc-summary-note p {
   margin: 0;
-  color: #738078;
+  color: #626d66;
   font-size: 10px;
   line-height: 1.6;
 }
@@ -326,7 +326,7 @@
 }
 
 .pc-message {
-  color: #738078;
+  color: #626d66;
   font-size: 13px;
 }
 

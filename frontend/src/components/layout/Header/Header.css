@@ -15,7 +15,7 @@
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  color: #738078;
+  color: #626d66;
 }
 .header-breadcrumb a {
   color: inherit;
@@ -138,8 +138,14 @@
   padding: 0 9px;
   font-size: 12px;
 }
-.signout-button span {
-    display: none;
+  /* icon-only on phones, but the text stays the button's accessible name (WCAG 4.1.2) */
+  .signout-button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 .header-account {

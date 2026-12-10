@@ -90,6 +90,28 @@ describe("Dashboard (US-20)", () => {
     await waitFor(() => expect(planApi.getDaySummary).toHaveBeenLastCalledWith("2026-12-10"));
   });
 
+  it("a day chosen while the summary is still loading is not lost, and a late answer for the old day is ignored", async () => {
+    // regression (P1 limitation): the date strip was re-created when loading finished, so such clicks were lost
+    const user = userEvent.setup();
+    let resolveFirst: (s: DaySummary) => void = () => {};
+    vi.mocked(planApi.getDaySummary)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValueOnce(
+        summary({ date: "2026-12-10", nutrition: { ...summary().nutrition, consumedKcal: 905 } }),
+      );
+    renderAt(`/?date=${DAY}`);
+
+    expect(screen.getByText("Loading your day...")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Thu 10" }));
+    expect(await screen.findByText("905")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Thu 10" })).toHaveAttribute("aria-pressed", "true");
+
+    resolveFirst(summary()); // the answer for 9 December arrives too late
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText("1,240")).toBeNull();
+    expect(screen.getByText("905")).toBeInTheDocument();
+  });
+
   it("offers to create a plan for a day without one and asks for a goal when none is set", async () => {
     vi.mocked(planApi.getDaySummary).mockResolvedValue(
       summary({

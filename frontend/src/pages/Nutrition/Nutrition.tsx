@@ -761,8 +761,9 @@ function Nutrition() {
                   className="nt-result"
                   disabled={saving}
                   onClick={() => logRecent(entry)}
-                  aria-label={`Log ${entry.foodName} ${entry.portionG} g again`}
                 >
+                  {/* WCAG 2.5.3: the accessible name starts with the action and contains the visible text */}
+                  <span className="visually-hidden">Log again: </span>
                   <div>
                     <strong>{entry.foodName}</strong>
                     <span>
@@ -791,8 +792,8 @@ function Nutrition() {
                   className="nt-result"
                   disabled={saving}
                   onClick={() => logSaved(meal)}
-                  aria-label={`Log saved meal ${meal.name}`}
                 >
+                  <span className="visually-hidden">Log saved meal: </span>
                   <div>
                     <strong>{meal.name}</strong>
                     <span>

@@ -61,6 +61,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return ProblemDetails.response(ProblemDetails.of(
                     ErrorCode.INTERNAL_ERROR, "An unexpected error occurred.", ProblemDetails.instance(request)));
         }
+        String state = DatabaseErrors.sqlState(ex);
+        if (state != null && !state.startsWith("VY")) {
+            // integrity violation the request validation did not catch: name the constraint (a schema object,
+            // never a user value) so that such 400s can be diagnosed from the log (NFR-08: no payloads logged)
+            log.warn(
+                    "Database rejected a value (SQL state {}, constraint {})",
+                    state,
+                    DatabaseErrors.constraintName(ex));
+        }
         return handleApi(mapped, request);
     }
 

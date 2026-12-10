@@ -69,7 +69,7 @@ function Sidebar() {
           <h4>At your own pace</h4>
           <p>Plans can change. No need to start over.</p>
         </div>
-        <Link to="/settings?tab=account" className="sidebar-profile">
+        <Link to="/settings?tab=privacy" className="sidebar-profile">
           <span className="avatar" aria-hidden="true">
             {email.slice(0, 2).toUpperCase()}
           </span>

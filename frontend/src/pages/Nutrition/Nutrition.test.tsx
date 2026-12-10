@@ -209,7 +209,7 @@ describe("Nutrition (US-05 to US-08)", () => {
     vi.mocked(nutritionApi.logSavedMeal).mockResolvedValue([entry({ inputSource: "SAVED_MEAL" })]);
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Log saved meal Usual breakfast" }));
+    await user.click(await screen.findByRole("button", { name: /^Log saved meal: Usual breakfast/ }));
 
     expect(nutritionApi.logSavedMeal).toHaveBeenCalledWith("s1", {
       date: "2026-12-09",

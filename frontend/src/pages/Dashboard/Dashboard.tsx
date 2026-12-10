@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CircleCheck, Dumbbell, Info, RefreshCw, SlidersHorizontal } from "lucide-react";
+import {
+  CircleCheck,
+  Dumbbell,
+  Info,
+  RefreshCw,
+  SlidersHorizontal,
+} from "lucide-react";
 import "./Dashboard.css";
 import dinner from "../../assets/images/dinner.png";
 import { useAuth } from "../../auth/AuthContext";
@@ -27,96 +33,61 @@ function kcal(value: number): string {
   return Math.round(value).toLocaleString("en-US");
 }
 
+type Loaded = { date: string; summary: DaySummary | null; error: string };
+
 /**
  * US-20 day dashboard for the selected date: planned and actual nutrition, remaining totals, planned and completed
  * activity and the active plan version, all from GET /api/v1/days/{date}/summary. Recovery is offered only when the
  * server reports recoveryRequired (US-15).
+ *
+ * The heading and the date strip keep one position in the tree in every state (loading, error, empty, loaded), so a
+ * date chosen while a summary is still loading is never lost; a late response for a previously selected date is
+ * ignored because each result remembers the date it belongs to.
  */
 function Dashboard() {
   const [params, setParams] = useSearchParams();
   const date = params.get("date") ?? todayIso();
-  return <DayDashboard key={date} date={date} onDate={(d) => setParams({ date: d })} />;
-}
-
-function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) => void }) {
   const { account } = useAuth();
-  const [summary, setSummary] = useState<DaySummary | null>(null);
-  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
     let active = true;
     planApi
       .getDaySummary(date)
-      .then((s) => active && setSummary(s))
-      .catch((e: unknown) => active && setError(toApiError(e).message));
+      .then((summary) => active && setLoaded({ date, summary, error: "" }))
+      .catch(
+        (e: unknown) =>
+          active &&
+          setLoaded({ date, summary: null, error: toApiError(e).message }),
+      );
     return () => {
       active = false;
     };
   }, [date]);
 
+  const current = loaded?.date === date ? loaded : null;
+  const summary = current?.summary ?? null;
   const today = todayIso();
   const displayName = account?.email ?? "there";
+  const welcome =
+    summary !== null &&
+    date === today &&
+    summary.plan === null &&
+    summary.nutrition.consumedKcal === 0 &&
+    summary.activity.completedWorkoutMin === 0;
 
-  const header = (
-    <div className="dashboard-date">
-      <div className="dashboard-date-info">
-        <h2>{formatLongDate(date)}</h2>
-        <p className="selected-date">{date === today ? "Today" : date < today ? "Past day" : "Upcoming day"}</p>
-      </div>
-      <div className="week-calendar">
-        {weekOf(date).map((day) => (
-          <button
-            key={day}
-            type="button"
-            className={`day-item ${day === date ? "active" : ""}`}
-            aria-pressed={day === date}
-            onClick={() => onDate(day)}
-          >
-            <span>{dayLabel(day)}</span>
-          </button>
-        ))}
-        <input
-          className="calendar-input"
-          type="date"
-          aria-label="Dashboard date"
-          value={date}
-          onChange={(e) => e.target.value && onDate(e.target.value)}
-        />
-      </div>
-    </div>
-  );
-
-  if (error) {
-    return (
-      <div className="dashboard">
-        {header}
-        <p className="app-error" role="alert">
-          {error}
-        </p>
-      </div>
-    );
-  }
-  if (!summary) {
-    return (
-      <div className="dashboard">
-        {header}
-        <p aria-busy="true">Loading your day...</p>
-      </div>
-    );
-  }
-
-  const { plan, nutrition, activity } = summary;
-  const isEmptyDay =
-    plan === null && nutrition.consumedKcal === 0 && activity.completedWorkoutMin === 0;
-
-  if (isEmptyDay && date === today) {
-    return (
-      <div className="dashboard">
-        <div className="dashboard-heading">
-          <div className="dashboard-heading-info">
-            <h1>Welcome to VEYA, {displayName}!</h1>
-            <p>Your plan fits your life, not the other way around.</p>
-          </div>
+  return (
+    <div className="dashboard">
+      <div className="dashboard-heading">
+        <div className="dashboard-heading-info">
+          <h1>
+            {welcome
+              ? `Welcome to VEYA, ${displayName}!`
+              : `Hello, ${displayName}`}
+          </h1>
+          <p>Your plan fits your life, not the other way around.</p>
+        </div>
+        {welcome ? (
           <div className="dashboard-actions">
             <Link to={`/plan/create?date=${date}`} className="add-entry-button">
               + Create my plan
@@ -125,80 +96,138 @@ function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) =
               + Add first meal
             </Link>
           </div>
-        </div>
-        {header}
-        <section className="welcome-card">
-          <div className="welcome-icon">
-            <Dumbbell size={28} />
-          </div>
-          <span className="welcome-eyebrow">YOUR DAY STARTS HERE</span>
-          <h2>Make your first day count.</h2>
-          <p>
-            Create a plan for today or add a meal to your food diary. VEYA compares what you planned with what you
-            actually did and helps you adjust the rest of the day.
-          </p>
-          <Link to={`/plan/create?date=${date}`} className="welcome-button">
-            Create your daily plan →
+        ) : (
+          <Link to={`/nutrition?date=${date}`} className="add-entry-button">
+            + Add entry
           </Link>
-          <Link to="/nutrition" className="welcome-button">
-            Open nutrition diary →
-          </Link>
-          <div className="welcome-features">
-            <div>
-              <CircleCheck size={17} />
-              <span>Track your meals</span>
-            </div>
-            <div>
-              <RefreshCw size={17} />
-              <span>Adapt your daily plan</span>
-            </div>
-            <div>
-              <SlidersHorizontal size={17} />
-              <span>Stay flexible</span>
-            </div>
-          </div>
-        </section>
-        <footer className="dashboard-footer">
-          <p>VEYA · Reach your goals at your own pace</p>
-        </footer>
+        )}
       </div>
-    );
-  }
 
+      <div className="dashboard-date">
+        <div className="dashboard-date-info">
+          <h2>{formatLongDate(date)}</h2>
+          <p className="selected-date">
+            {date === today
+              ? "Today"
+              : date < today
+                ? "Past day"
+                : "Upcoming day"}
+          </p>
+        </div>
+        <div className="week-calendar">
+          {weekOf(date).map((day) => (
+            <button
+              key={day}
+              type="button"
+              className={`day-item ${day === date ? "active" : ""}`}
+              aria-pressed={day === date}
+              onClick={() => setParams({ date: day })}
+            >
+              <span>{dayLabel(day)}</span>
+            </button>
+          ))}
+          <input
+            className="calendar-input"
+            type="date"
+            aria-label="Dashboard date"
+            value={date}
+            onChange={(e) =>
+              e.target.value && setParams({ date: e.target.value })
+            }
+          />
+        </div>
+      </div>
+
+      {current?.error ? (
+        <p className="app-error" role="alert">
+          {current.error}
+        </p>
+      ) : !summary ? (
+        <p aria-busy="true">Loading your day...</p>
+      ) : welcome ? (
+        <WelcomeCard date={date} />
+      ) : (
+        <DayContent date={date} summary={summary} />
+      )}
+    </div>
+  );
+}
+
+function WelcomeCard({ date }: { date: string }) {
+  return (
+    <>
+      <section className="welcome-card">
+        <div className="welcome-icon">
+          <Dumbbell size={28} />
+        </div>
+        <span className="welcome-eyebrow">YOUR DAY STARTS HERE</span>
+        <h2>Make your first day count.</h2>
+        <p>
+          Create a plan for today or add a meal to your food diary. VEYA
+          compares what you planned with what you actually did and helps you
+          adjust the rest of the day.
+        </p>
+        <Link to={`/plan/create?date=${date}`} className="welcome-button">
+          Create your daily plan →
+        </Link>
+        <Link to="/nutrition" className="welcome-button">
+          Open nutrition diary →
+        </Link>
+        <div className="welcome-features">
+          <div>
+            <CircleCheck size={17} />
+            <span>Track your meals</span>
+          </div>
+          <div>
+            <RefreshCw size={17} />
+            <span>Adapt your daily plan</span>
+          </div>
+          <div>
+            <SlidersHorizontal size={17} />
+            <span>Stay flexible</span>
+          </div>
+        </div>
+      </section>
+      <footer className="dashboard-footer">
+        <p>VEYA · Reach your goals at your own pace</p>
+      </footer>
+    </>
+  );
+}
+
+function DayContent({ date, summary }: { date: string; summary: DaySummary }) {
+  const { plan, nutrition, activity } = summary;
   const items = [...(plan?.items ?? [])].sort(byTime);
   const meals = items.filter((i) => i.itemType === "MEAL");
   const workouts = items.filter((i) => i.itemType === "WORKOUT");
   const nextMeal = meals.find((i) => i.status === "PLANNED");
   const target = nutrition.targetKcal;
-  const ring = target ? Math.min(nutrition.consumedKcal / target, 1) * 301.6 : 0;
+  const ring = target
+    ? Math.min(nutrition.consumedKcal / target, 1) * 301.6
+    : 0;
   const activityShare =
     activity.plannedWorkoutMin > 0
-      ? Math.min(activity.completedWorkoutMin / activity.plannedWorkoutMin, 1) * 100
+      ? Math.min(activity.completedWorkoutMin / activity.plannedWorkoutMin, 1) *
+        100
       : 0;
 
   return (
-    <div className="dashboard">
-      <div className="dashboard-heading">
-        <div className="dashboard-heading-info">
-          <h1>Hello, {displayName}</h1>
-          <p>Your plan fits your life, not the other way around.</p>
-        </div>
-        <Link to={`/nutrition?date=${date}`} className="add-entry-button">
-          + Add entry
-        </Link>
-      </div>
-
-      {header}
-
+    <>
       {plan?.recoveryRequired && (
         <section className="recovery-card">
           <div className="recovery-card-content">
             <Info className="recovery-card-icon" size={20} />
             <div className="recovery-card-heading">
               <h2>Your daily plan needs an adjustment.</h2>
-              <p>Your logged meals stay unchanged. Review a proposal for the remaining items of the day.</p>
+              <p>
+                Your logged meals stay unchanged. Review a proposal for the
+                remaining items of the day.
+              </p>
             </div>
-            <Link to={`/recovery/${plan.planId}`} className="recovery-review-button">
+            <Link
+              to={`/recovery/${plan.planId}`}
+              className="recovery-review-button"
+            >
               Review the rest of the day
             </Link>
           </div>
@@ -210,7 +239,11 @@ function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) =
           <h2 className="card-title">Daily nutrition</h2>
           <div className="calories-info">
             <div className="calories-chart">
-              <svg viewBox="0 0 120 120" className="calories-circle" aria-hidden="true">
+              <svg
+                viewBox="0 0 120 120"
+                className="calories-circle"
+                aria-hidden="true"
+              >
                 <circle className="calories-circle-bg" cx="60" cy="60" r="48" />
                 <circle
                   className="calories-circle-progress"
@@ -290,13 +323,16 @@ function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) =
               <div className="workout" key={w.itemKey}>
                 <div className="workout-top">
                   <Dumbbell size={18} className="workout-icon" />
-                  <span className={`meal-status ${w.status === "PLANNED" ? "planned" : "logged"}`}>
+                  <span
+                    className={`meal-status ${w.status === "PLANNED" ? "planned" : "logged"}`}
+                  >
                     {STATUS_LABELS[w.status]}
                   </span>
                 </div>
                 <h3>{w.exercise?.name ?? "Workout"}</h3>
                 <p>
-                  {shortTime(w.plannedTime) || "Any time"} · {w.durationMin ?? "—"} min
+                  {shortTime(w.plannedTime) || "Any time"} ·{" "}
+                  {w.durationMin ?? "—"} min
                 </p>
               </div>
             ))
@@ -309,7 +345,8 @@ function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) =
               <div>
                 <h4>Activity</h4>
                 <p>
-                  {activity.completedWorkoutMin} of {activity.plannedWorkoutMin} planned minutes done
+                  {activity.completedWorkoutMin} of {activity.plannedWorkoutMin}{" "}
+                  planned minutes done
                 </p>
               </div>
             </div>
@@ -321,7 +358,10 @@ function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) =
               aria-valuemax={activity.plannedWorkoutMin}
               aria-valuenow={activity.completedWorkoutMin}
             >
-              <div className="progress-fill protein-fill" style={{ width: `${activityShare}%` }} />
+              <div
+                className="progress-fill protein-fill"
+                style={{ width: `${activityShare}%` }}
+              />
             </div>
             <Link to={`/workouts?date=${date}`} className="outline-button">
               Open activity log
@@ -338,16 +378,24 @@ function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) =
               <>
                 <span className="next-meal-badge">Your next step</span>
                 <h2>No plan for this day</h2>
-                <p>Create a plan from a suggested menu and add your workouts.</p>
-                <Link to={`/plan/create?date=${date}`} className="outline-button">
+                <p>
+                  Create a plan from a suggested menu and add your workouts.
+                </p>
+                <Link
+                  to={`/plan/create?date=${date}`}
+                  className="outline-button"
+                >
                   Create a plan
                 </Link>
               </>
             ) : nextMeal ? (
               <>
                 <span className="next-meal-badge">
-                  Next · {nextMeal.mealSlot ? SLOT_LABELS[nextMeal.mealSlot] : "Meal"}
-                  {nextMeal.plannedTime ? ` at ${shortTime(nextMeal.plannedTime)}` : ""}
+                  Next ·{" "}
+                  {nextMeal.mealSlot ? SLOT_LABELS[nextMeal.mealSlot] : "Meal"}
+                  {nextMeal.plannedTime
+                    ? ` at ${shortTime(nextMeal.plannedTime)}`
+                    : ""}
                 </span>
                 <h2>{nextMeal.meal?.name ?? "Planned meal"}</h2>
                 <p>{kcal(nextMeal.plannedKcal ?? 0)} kcal</p>
@@ -375,7 +423,9 @@ function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) =
         <aside className="plans-card">
           <div className="plans-title">
             <SlidersHorizontal size={16} />
-            <h3>{plan ? `Plan version ${plan.activeVersion}` : "Day conditions"}</h3>
+            <h3>
+              {plan ? `Plan version ${plan.activeVersion}` : "Day conditions"}
+            </h3>
           </div>
           <p className="plans-text">
             {plan
@@ -394,10 +444,12 @@ function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) =
       </section>
 
       <footer className="dashboard-footer">
-        <p>Calories and macros are estimates; you can correct them in the diary.</p>
+        <p>
+          Calories and macros are estimates; you can correct them in the diary.
+        </p>
         <p>VEYA · Reach your goals at your own pace</p>
       </footer>
-    </div>
+    </>
   );
 }
 
@@ -406,14 +458,20 @@ function MealRow({ item }: { item: PlanItem }) {
     <div className="meal-item">
       <div className="meal-main">
         <div className="meal-title">
-          <span className="meal-name">{item.mealSlot ? SLOT_LABELS[item.mealSlot] : "Meal"}</span>
-          <span className="meal-hour">{shortTime(item.plannedTime) || "—"}</span>
+          <span className="meal-name">
+            {item.mealSlot ? SLOT_LABELS[item.mealSlot] : "Meal"}
+          </span>
+          <span className="meal-hour">
+            {shortTime(item.plannedTime) || "—"}
+          </span>
         </div>
         <p className="meal-description">{item.meal?.name ?? "Planned meal"}</p>
       </div>
       <div className="meal-side">
         <span className="meal-calories">{kcal(item.plannedKcal ?? 0)}</span>
-        <span className={`meal-status ${item.status === "PLANNED" ? "planned" : "logged"}`}>
+        <span
+          className={`meal-status ${item.status === "PLANNED" ? "planned" : "logged"}`}
+        >
           {STATUS_LABELS[item.status]}
         </span>
       </div>
