@@ -130,6 +130,7 @@
 }
 
 .st-card input[type="text"],
+.st-card input[type="number"],
 .st-card input:not([type]),
 .st-card select {
   width: 100%;
@@ -155,15 +156,15 @@
 }
 
 .st-row-2 {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .st-row-3 {
-  grid-template-columns: 1fr 1fr 1.2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
 }
 
 .st-row-4 {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .st-input-wrap {
@@ -422,7 +423,7 @@
   }
 
   .st-row-4 {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
