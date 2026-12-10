@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -19,7 +19,7 @@
 
     <properties>
         <java.version>21</java.version>
-        <jacoco.version>0.8.13</jacoco.version>
+        <jacoco.version>0.8.16</jacoco.version>
         <!-- Coverage gate (mvnw verify fails below it). Business logic = domain, application and the pure planning api. -->
         <coverage.business.line>0.80</coverage.business.line>
         <coverage.business.branch>0.70</coverage.business.branch>
@@ -29,8 +29,8 @@
         <palantir-java-format.version>2.50.0</palantir-java-format.version>
         <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
         <checkstyle.version>10.21.4</checkstyle.version>
-        <pmd-plugin.version>3.26.0</pmd-plugin.version>
-        <spotbugs-plugin.version>4.9.3.0</spotbugs-plugin.version>
+        <pmd-plugin.version>3.28.0</pmd-plugin.version>
+        <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
     </properties>
 
     <dependencies>
