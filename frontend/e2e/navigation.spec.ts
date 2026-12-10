@@ -1,24 +1,16 @@
-
 import { test, expect } from "@playwright/test";
+import { createAccount, signIn } from "./support";
 
-test("user can navigate from Dashboard to Nutrition", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("registered", "true");
-  });
+test("a new user signs in, sees the welcome dashboard and opens the diary", async ({ page, request }) => {
+  const account = await createAccount(request);
 
-  await page.goto("/");
+  await signIn(page, account);
 
-  await expect(
-    page.getByRole("heading", { name: "Good afternoon, Anna" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /welcome to veya/i })).toBeVisible();
+  await page.getByRole("link", { name: "Nutrition" }).first().click();
+  await expect(page.getByRole("heading", { name: "Nutrition", exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Nutrition" }).click();
-
-  await expect(
-    page.getByRole("heading", { name: "Nutrition" }),
-  ).toBeVisible();
-
-  await page.getByRole("button", { name: "Manual entry", exact: true }).click();
-
-  await expect(page.getByPlaceholder("kcal")).toBeVisible();
+  await page.getByRole("link", { name: "Day review" }).click();
+  await expect(page.getByRole("heading", { name: "Day review" })).toBeVisible();
+  await expect(page.getByText("Nothing was logged for this day.")).toBeVisible();
 });

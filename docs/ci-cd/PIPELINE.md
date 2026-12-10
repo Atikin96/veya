@@ -13,6 +13,7 @@ flowchart LR
         A1["code-checks<br/>Spotless · Checkstyle · PMD<br/>javac -Werror · SpotBugs<br/>hadolint · shellcheck · actionlint"]
         A2["security<br/>gitleaks (full history)<br/>OSV dependencies<br/>PR dependency review"]
         A3["contract<br/>OpenAPI 3.1 + Postman<br/>generated docs up to date"]
+        A4["frontend<br/>generated API types · ESLint<br/>tsc · Vitest · vite build"]
     end
     subgraph S2["Stage 2 · Build"]
         B["build<br/>mvnw package<br/>➜ backend-jar"]
@@ -30,7 +31,7 @@ flowchart LR
     subgraph S6["Stage 6 · Release (main only)"]
         F["release-image<br/>➜ ghcr.io/atikin96/veya-api:sha-&lt;commit&gt;, :main"]
     end
-    A1 & A2 & A3 --> B --> C1 & C2 --> D --> E --> F
+    A1 & A2 & A3 & A4 --> B --> C1 & C2 --> D --> E --> F
     F -. "manual: Deploy to production" .-> P["deploy.yml<br/>gate → AWS EC2 → public verification"]
 ```
 
@@ -51,7 +52,7 @@ cancelled (each one may release an image).
 
 ## 3. Jobs and steps
 
-### Stage 1 — Code checks (three jobs in parallel)
+### Stage 1 — Code checks (four jobs in parallel)
 
 **`code-checks` — “1 · Code checks: format, lint, static analysis”**
 
@@ -81,6 +82,11 @@ The same Spotless/Checkstyle/PMD/SpotBugs checks are bound to the Maven `verify`
 **`contract` — “1 · API contract: OpenAPI 3.1 + Postman”** (Stage 3 job, kept): regenerates the API docs and fails if
 they differ from the committed ones, then validates the OpenAPI 3.1 document, its examples and the Postman
 collection.
+
+**`frontend` — “1 · Frontend: generated API types, lint, typecheck, unit tests, build”** (added in P1): `npm ci` from
+the lockfile, regenerates `src/types/api` from `docs/api/openapi.yaml` and fails if it differs from the committed
+types, then ESLint, `tsc -b`, the Vitest unit tests (API mocked) and the production `vite build`. The browser E2E
+tests (`npm run test:e2e`, Playwright) need the running API and are run locally (see `frontend/README.md`).
 
 Additionally, [`codeql.yml`](../../.github/workflows/codeql.yml) runs **GitHub CodeQL** (`security-extended` queries
 for Java) on pushes to `main`, on PRs and weekly; results appear under *Security → Code scanning*.

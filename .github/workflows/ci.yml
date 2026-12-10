@@ -2,7 +2,8 @@
 #
 #   1 Code checks ─┐
 #   1 Security    ─┼─> 2 Build ─> 3 Unit tests ──────────────┐
-#   1 API contract ┘           └> 3 Integration + coverage ──┴─> 4 Docker image ─> 5 Staging deployment ─> 6 Release
+#   1 API contract ┤
+#   1 Frontend    ─┘           └> 3 Integration + coverage ──┴─> 4 Docker image ─> 5 Staging deployment ─> 6 Release
 #                                                                                   (ephemeral, on the runner)  (main only)
 #
 # Every job must pass for the next stage to start; a failure stops the pipeline and blocks merging/deployment.
@@ -133,10 +134,39 @@ jobs:
       - name: Validate contract, examples, Postman collection
         run: python docs/api/tools/check_contract.py
 
+  frontend:
+    name: "1 · Frontend: generated API types, lint, typecheck, unit tests, build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies (lockfile only)
+        run: npm ci
+      - name: API types are generated from docs/api/openapi.yaml
+        run: |
+          npm run generate:api
+          git diff --exit-code -- src/types/api
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests (Vitest, API mocked)
+        run: npm run test:run
+      - name: Production build
+        run: npm run build
+
   # ─── Stage 2: build ────────────────────────────────────────────────────────────────────────────────────────────────
   build:
     name: "2 · Build: compile and package"
-    needs: [code-checks, security, contract]
+    needs: [code-checks, security, contract, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

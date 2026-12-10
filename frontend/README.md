@@ -49,27 +49,17 @@ The frontend follows a component-based architecture and is organized into pages,
 
 ```text
 frontend/
-├── public/
+├── e2e/                  Playwright browser tests against the running API
 ├── src/
-│   ├── assets/
-│   ├── components/
-│   │   ├── common/
-│   │   └── layout/
-│   ├── data/
-│   ├── hooks/
-│   ├── pages/
-│   ├── services/
-│   ├── styles/
-│   ├── test/
-│   ├── types/
-│   ├── App.tsx
-│   ├── App.css
-│   ├── index.css
-│   └── main.tsx
-├── docs/
-│   └── api/
+│   ├── api/              Axios client, one module per API area, error model, token session (sessionStorage)
+│   ├── auth/             AuthContext and the route guard (the password is never stored)
+│   ├── components/       Layout (header, sidebar) and shared components
+│   ├── pages/            One folder per screen, with its CSS and Vitest tests
+│   ├── test/             Test setup and fixtures
+│   ├── types/api/        Types generated from ../docs/api/openapi.yaml (do not edit)
+│   └── utils/            Dates and labels
+├── docs/api/             Archived copy of the 2026-11-22 contract (see docs/api/ARCHIVED.md)
 ├── package.json
-├── tsconfig.json
 └── vite.config.ts
 ```
 
@@ -108,12 +98,27 @@ npm run build
 ### Tests
 
 ```bash
-npm run test:run
+npm run lint            # ESLint
+npm run typecheck       # tsc -b
+npm run test:run        # Vitest unit tests (API mocked)
+npm run generate:api    # regenerate src/types/api from ../docs/api/openapi.yaml
 ```
+
+Browser E2E tests (Playwright) drive the real backend: start the API first
+(`docker compose -f infra/docker-compose.yml --profile app up -d` from the repository root), then
+
+```bash
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+They create their own random accounts through the API. The API URL is `VITE_API_URL` (default
+`http://localhost:8080`; see `.env.example`).
 
 ## API Documentation
 
-The API documentation is maintained in `docs/api/`.
+The authoritative API contract is `../docs/api/openapi.yaml` (repository root). `frontend/docs/api/` holds an archived
+copy of the 2026-11-22 contract and is not updated. The paths below are relative to the repository root.
 
 - **OpenAPI Specification:** `docs/api/openapi.yaml`
 - **API Endpoint Catalogue:** `docs/api/API_ENDPOINTS.md`
@@ -130,7 +135,9 @@ To validate the API documentation, run the following command from the frontend d
 python docs/api/tools/check_contract.py
 ```
 
-**Implementation status:** The three health endpoints are implemented. The business API endpoints are documented in the contract but are still planned and are not yet available for live integration testing.
+**Implementation status (2026-12-10):** all 45 operations are implemented by the backend, and every screen of this
+client uses the real API (no mock data): authentication and account, profile and daily conditions, planning and
+replacement, food diary and activity records, Dynamic Plan Recovery (ACCEPT / EDIT / REJECT) and the day dashboard.
 
 ## Project Status
 
