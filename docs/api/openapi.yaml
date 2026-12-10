@@ -6,11 +6,11 @@ info:
   description: |
     **Draft contract for the VEYA MVP (27 Must user stories of the BA).**
 
-    Implementation status (2026-11-23): all 45 operations are served by the backend and verified over real HTTP
-    by the API integration tests, whose responses are validated against this document. **PARTIAL**: the recovery
-    decision (ACCEPT/REJECT implemented; EDIT is blocked by Q12). The external food provider of `searchFoods` is
-    optional and disabled by default (AQ-7). The status of each operation is in its `x-veya-status` extension and in the summary prefix
-    `[IMPLEMENTED]` / `[PARTIAL]`.
+    Implementation status (2026-12-09): all 45 operations are served by the backend and verified over real HTTP
+    by the API integration tests, whose responses are validated against this document. The recovery decision supports
+    ACCEPT, EDIT (Q12 agreed: per-change APPLY/SKIP with edited values) and REJECT. The external food provider of
+    `searchFoods` is optional and disabled by default (AQ-7). The status of each operation is in its `x-veya-status`
+    extension and in the summary prefix `[IMPLEMENTED]`.
 
     Sources: BA `docs/BA_Malafei_Mikita.docx` (Table 2.8, Appendix A, UC-01/UC-02, Fig. B.4/B.5, NFR, LEG),
     agreed decisions `docs/ba-open-questions.md` (Q1-Q13), database schema `docs/database/`.
@@ -22,7 +22,7 @@ info:
     `code` (NFR-14); authentication with a JWT bearer token (BA §2.4, [25]).
 
     Open questions that affect this contract (details in `docs/api/API_ENDPOINTS.md`, section "Open questions"):
-    **Q12** - meaning of EDIT (the EDIT decision is BLOCKED); **AQ-2** - 403 vs 404 for another user's resource;
+    Q12 - meaning of EDIT (agreed 2026-12-09, option (b)); **AQ-2** - 403 vs 404 for another user's resource;
     AQ-3 - adding items to a saved plan (no endpoint); AQ-4 to AQ-13 - proposed conventions to agree.
 
     Extensions used on operations: `x-veya-status`, `x-veya-module`, `x-veya-stories`, `x-veya-acceptance`,
@@ -1731,7 +1731,7 @@ paths:
     post:
       tags: [recovery]
       operationId: decideRecoveryProposal
-      summary: '[PARTIAL] ACCEPT or REJECT a proposal (EDIT is BLOCKED by Q12)'
+      summary: '[IMPLEMENTED] ACCEPT, EDIT or REJECT a proposal'
       description: |
         Explicit user decision (US-18). The server checks ownership and that `baseVersion` equals both the proposal's
         base version and the active plan version, then:
@@ -1739,19 +1739,24 @@ paths:
         * **ACCEPT** - saves the decision **and** the new plan version in one transaction (NFR-09); open deviations are
           resolved and `recoveryRequired` becomes false;
         * **REJECT** - records the decision; the active plan stays unchanged and `recoveryRequired` stays true;
-        * **EDIT** - **BLOCKED (Q12 OPEN)**. The database can currently apply a selected subset of the proposal's changes
-          (`selectedChangeIds`), but the BA mockup (Fig. B.10) also shows editing the values of individual proposed
-          items. The EDIT request schema is therefore not final and must not be implemented by the client yet.
+        * **EDIT** (Q12 agreed, option (b); BA Fig. B.10) - `edits` holds exactly one choice for **every** change of the
+          proposal: `SKIP` keeps the original item (an ADD is not added), `APPLY` applies the change, optionally with
+          edited values. A meal change may use another catalogue meal **of the same slot** (`mealId`), a portion
+          (`portionPercent`, 25-200 % of the catalogue serving) and a time; a workout change another exercise
+          (`exerciseId`), duration and time. A REMOVE change and a SKIP take no values. Planned nutrition is always the
+          catalogue value scaled by the portion (never sent by the client). Edited values must pass the same hard
+          constraints as every planning feature (exclusions, available time, equipment - US-16), otherwise
+          400 `INVALID_EDIT` with field errors (`edits[i].field`). At least one change must be applied (skipping all is
+          a REJECT). Decision, choices and the new plan version (`RECOVERY_EDITED`) are saved in one transaction (NFR-09).
 
         Stale `baseVersion` -> 409 and nothing changes (NFR-10). Invalid decision or edit -> 400.
-      x-veya-status: PARTIAL
+      x-veya-status: IMPLEMENTED
       x-veya-module: recovery
       x-veya-stories: [US-18]
       x-veya-acceptance: 'US-18: given a proposal with baseVersion, when a decision is confirmed, then the server checks ownership and version and transactionally applies ACCEPT/EDIT; REJECT leaves active plan unchanged; stale version returns 409.'
       x-veya-contract-source: BA Table 2.8 (200 active plan/version; 409 stale version; 400 invalid edit)
       x-veya-authorization: Authenticated user; another user's proposal -> 403.
-      x-veya-notes: 'PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).'
-      x-veya-open-questions: [Q12 meaning of EDIT (BLOCKED)]
+      x-veya-notes: 'ACCEPT, EDIT and REJECT are implemented. `edits` is required for EDIT and must be absent for ACCEPT and REJECT. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).'
       x-veya-postman:
         - name: ACCEPT the proposal
           expect: 200
@@ -1773,11 +1778,9 @@ paths:
         - name: Invalid decision value
           expect: 400
           example: invalidDecision
-        - name: EDIT a proposal (BLOCKED - Q12 open)
-          expect: 200
-          example: editProvisional
-          bodyVars: { baseVersion: proposalBaseVersion }
-          blocked: true
+        - name: EDIT without per-change choices
+          expect: 400
+          example: editWithoutChoices
       parameters:
         - { $ref: '#/components/parameters/ProposalId' }
       requestBody:
@@ -1798,12 +1801,20 @@ paths:
               invalidDecision:
                 summary: Unknown decision (400)
                 value: { decision: MAYBE, baseVersion: 1 }
-              editProvisional:
-                summary: 'EDIT - provisional shape, BLOCKED by Q12'
-                value: { decision: EDIT, baseVersion: 1, selectedChangeIds: [f1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8] }
+              edit:
+                summary: 'EDIT - smaller dinner at 19:00, the added workout skipped (Fig. B.10)'
+                value:
+                  decision: EDIT
+                  baseVersion: 1
+                  edits:
+                    - { changeId: f1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8, action: APPLY, mealId: 9, portionPercent: 75, plannedTime: '19:00' }
+                    - { changeId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d, action: SKIP }
+              editWithoutChoices:
+                summary: EDIT without the per-change choices (400)
+                value: { decision: EDIT, baseVersion: 1 }
       responses:
         '200':
-          description: Decision recorded; the active plan (new version for ACCEPT, unchanged for REJECT).
+          description: Decision recorded; the active plan (new version for ACCEPT and EDIT, unchanged for REJECT).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DecisionResult' }
@@ -1828,8 +1839,10 @@ paths:
               examples:
                 invalidDecision:
                   value: { type: 'https://veya.example/problems/validation-failed', title: Request is not valid, status: 400, code: VALIDATION_FAILED, detail: One or more fields are invalid., instance: /api/v1/recovery-proposals/c0000000-0000-4000-8000-000000000001/decision, errors: [{ field: decision, message: 'must be one of ACCEPT, EDIT, REJECT', rejectedValue: MAYBE }] }
+                editWithoutChoices:
+                  value: { type: 'https://veya.example/problems/validation-failed', title: Request is not valid, status: 400, code: VALIDATION_FAILED, detail: One or more fields are invalid., instance: /api/v1/recovery-proposals/c0000000-0000-4000-8000-000000000001/decision, errors: [{ field: edits, message: edits is required for EDIT }] }
                 invalidEdit:
-                  value: { type: 'https://veya.example/problems/invalid-edit', title: Invalid edit, status: 400, code: INVALID_EDIT, detail: Select one or more distinct changes of this proposal., instance: /api/v1/recovery-proposals/c0000000-0000-4000-8000-000000000001/decision }
+                  value: { type: 'https://veya.example/problems/invalid-edit', title: Invalid edit, status: 400, code: INVALID_EDIT, detail: "The edited proposal cannot be applied: 'Oatmeal with banana' is not a dinner meal.", instance: /api/v1/recovery-proposals/c0000000-0000-4000-8000-000000000001/decision, errors: [{ field: 'edits[0].mealId', message: "'Oatmeal with banana' is not a dinner meal" }] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2743,14 +2756,27 @@ components:
       additionalProperties: false
       required: [decision, baseVersion]
       properties:
-        decision: { type: string, enum: [ACCEPT, EDIT, REJECT], description: EDIT is BLOCKED until Q12 is decided. }
+        decision: { type: string, enum: [ACCEPT, EDIT, REJECT] }
         baseVersion: { type: integer, minimum: 1 }
-        selectedChangeIds:
+        edits:
           type: array
           minItems: 1
-          uniqueItems: true
-          description: 'PROVISIONAL, EDIT only (Q12 OPEN): changes of this proposal to apply. Must be absent for ACCEPT and REJECT. Editing values of proposed items is not specified yet.'
-          items: { type: string, format: uuid }
+          maxItems: 100
+          description: 'EDIT only (required), absent for ACCEPT and REJECT: exactly one choice per change of the proposal (Q12 option b).'
+          items: { $ref: '#/components/schemas/ChangeEdit' }
+    ChangeEdit:
+      type: object
+      additionalProperties: false
+      required: [changeId, action]
+      description: 'Choice for one proposed change (US-18 EDIT). Omitted values mean "as proposed". Meal changes take mealId, portionPercent and plannedTime; workout changes exerciseId, durationMin and plannedTime; SKIP and REMOVE changes take no values.'
+      properties:
+        changeId: { type: string, format: uuid }
+        action: { type: string, enum: [APPLY, SKIP] }
+        mealId: { type: integer, format: int64, minimum: 1, description: Another catalogue meal of the same slot. }
+        exerciseId: { type: integer, format: int64, minimum: 1, description: Another catalogue exercise. }
+        plannedTime: { $ref: '#/components/schemas/LocalTime' }
+        durationMin: { type: integer, minimum: 1, maximum: 600 }
+        portionPercent: { type: integer, minimum: 25, maximum: 200, description: 'Portion of the catalogue serving; planned nutrition is scaled by it (default 100).' }
     DecisionResult:
       type: object
       required: [proposalId, decision, decidedAt, plan]

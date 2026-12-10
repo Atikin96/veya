@@ -3,7 +3,7 @@
 > Generated from the PostgreSQL 17 catalog of schema `veya` by `infra/postgres/scripts/data_dictionary.sql`.
 > Descriptions are the `COMMENT ON` texts from the Flyway migrations. Do not edit by hand - regenerate.
 
-Schema version: **V10** (Flyway). Tables: **30**, views: **7**, routines: **24**, triggers: **26**.
+Schema version: **V11** (Flyway). Tables: **31**, views: **7**, routines: **26**, triggers: **27**.
 
 Conventions: `uuid` keys for user-owned records (not guessable), identity `bigint`/`smallint` keys for catalogue
 rows, natural code keys for reference vocabularies; `timestamptz` for instants, `date`/`time` for local plan
@@ -53,6 +53,7 @@ it is only a parameter format (`create_plan_version`) and the LEG-4 export resul
 - [`profile_food_exclusion`](#profile_food_exclusion) — Permanent food exclusions stored in the profile; hard constraints for planning and recovery (US-03, Q5).
 - [`recovery_change`](#recovery_change) — One changed item of a proposal with its human-readable reason (Fig. B.11 RecoveryChange; US-17).
 - [`recovery_decision`](#recovery_decision) — User decision on a proposal (US-18), at most one per proposal. Written only by apply_recovery_decision.
+- [`recovery_decision_edit`](#recovery_decision_edit) — Per-change choice of an EDIT decision (US-18, Q12 option b): APPLY (possibly with edited values) or SKIP. Written only by apply_recovery_edit; never updated.
 - [`recovery_proposal`](#recovery_proposal) — Recovery proposal for the remaining day (US-16). Immutable; status derived in v_recovery_proposal_overview.
 - [`recovery_setting`](#recovery_setting) — Single-row configuration of deviation detection (US-15: configurable threshold, default 200 kcal).
 - [`saved_meal`](#saved_meal) — User-defined meal template for quick re-logging (US-08). Reusing it never alters the template.
@@ -732,6 +733,51 @@ User decision on a proposal (US-18), at most one per proposal. Written only by a
 - `CREATE UNIQUE INDEX recovery_decision_proposal_uq ON veya.recovery_decision USING btree (proposal_id)`
 - `CREATE UNIQUE INDEX recovery_decision_version_uq ON veya.recovery_decision USING btree (resulting_version_id)`
 
+### `recovery_decision_edit`
+
+Per-change choice of an EDIT decision (US-18, Q12 option b): APPLY (possibly with edited values) or SKIP. Written only by apply_recovery_edit; never updated.
+
+| Column | Type | Null | Default | Keys | Description |
+|---|---|---|---|---|---|
+| `id` | uuid | NOT NULL | `gen_random_uuid()` | PK | Surrogate key. |
+| `decision_id` | uuid | NOT NULL |  | UQ, FK → `recovery_decision` | EDIT decision (FK recovery_decision, cascade). |
+| `change_id` | uuid | NOT NULL |  | UQ, FK → `recovery_change` | Proposed change the choice refers to (FK recovery_change, cascade); every change of the proposal has exactly one row. |
+| `action` | character varying(5) | NOT NULL |  |  | APPLY the change (with the stored values) or SKIP it (the original item stays; an ADD is not added). |
+| `modified` | boolean | NOT NULL |  |  | True when the applied values differ from the proposed change (user-edited item). |
+| `meal_id` | bigint | NULL |  | FK → `meal` | Applied MEAL catalogue meal (FK meal); NULL for SKIP, REMOVE and workouts. |
+| `exercise_id` | bigint | NULL |  | FK → `exercise` | Applied WORKOUT exercise (FK exercise); NULL for SKIP, REMOVE and meals. |
+| `planned_time` | time without time zone | NULL |  |  | Applied planned time; NULL = no time. |
+| `duration_min` | smallint | NULL |  |  | Applied WORKOUT duration, minutes (1-600). |
+| `portion_percent` | smallint | NULL |  |  | Applied MEAL portion as a percentage of the catalogue serving (25-200); nutrition below is scaled by it. |
+| `planned_kcal` | numeric(7,1) | NULL |  |  | Applied MEAL planned kcal (catalogue value scaled by the portion). |
+| `planned_protein_g` | numeric(6,1) | NULL |  |  | Applied MEAL planned protein, grams. |
+| `planned_fat_g` | numeric(6,1) | NULL |  |  | Applied MEAL planned fat, grams. |
+| `planned_carbs_g` | numeric(6,1) | NULL |  |  | Applied MEAL planned carbohydrates, grams. |
+
+**Constraints**
+
+- `recovery_decision_edit_change_uq` (unique): `UNIQUE (decision_id, change_id)`
+- `recovery_decision_edit_pk` (primary key): `PRIMARY KEY (id)`
+- `recovery_decision_edit_change_fk` (foreign key): `FOREIGN KEY (change_id) REFERENCES recovery_change(id) ON DELETE CASCADE`
+- `recovery_decision_edit_decision_fk` (foreign key): `FOREIGN KEY (decision_id) REFERENCES recovery_decision(id) ON DELETE CASCADE`
+- `recovery_decision_edit_exercise_fk` (foreign key): `FOREIGN KEY (exercise_id) REFERENCES exercise(id)`
+- `recovery_decision_edit_meal_fk` (foreign key): `FOREIGN KEY (meal_id) REFERENCES meal(id)`
+- `recovery_decision_edit_action_check` (check): `CHECK (((action)::text = ANY ((ARRAY['APPLY'::character varying, 'SKIP'::character varying])::text[])))`
+- `recovery_decision_edit_carbs_range` (check): `CHECK (((planned_carbs_g IS NULL) OR ((planned_carbs_g >= (0)::numeric) AND (planned_carbs_g <= (1000)::numeric))))`
+- `recovery_decision_edit_duration_range` (check): `CHECK (((duration_min IS NULL) OR ((duration_min >= 1) AND (duration_min <= 600))))`
+- `recovery_decision_edit_fat_range` (check): `CHECK (((planned_fat_g IS NULL) OR ((planned_fat_g >= (0)::numeric) AND (planned_fat_g <= (1000)::numeric))))`
+- `recovery_decision_edit_kcal_range` (check): `CHECK (((planned_kcal IS NULL) OR ((planned_kcal >= (0)::numeric) AND (planned_kcal <= (10000)::numeric))))`
+- `recovery_decision_edit_one_item` (check): `CHECK (((meal_id IS NULL) OR (exercise_id IS NULL)))`
+- `recovery_decision_edit_portion_range` (check): `CHECK (((portion_percent IS NULL) OR ((portion_percent >= 25) AND (portion_percent <= 200))))`
+- `recovery_decision_edit_protein_range` (check): `CHECK (((planned_protein_g IS NULL) OR ((planned_protein_g >= (0)::numeric) AND (planned_protein_g <= (1000)::numeric))))`
+- `recovery_decision_edit_skip_has_no_values` (check): `CHECK ((((action)::text = 'APPLY'::text) OR ((NOT modified) AND (meal_id IS NULL) AND (exercise_id IS NULL) AND (planned_time IS NULL) AND (duration_min IS NULL) AND (portion_percent IS NULL) AND (planned_kcal IS NULL) AND (planned_protein_g IS NULL) AND (planned_fat_g IS NULL) AND (planned_carbs_g IS NULL))))`
+
+**Indexes**
+
+- `CREATE INDEX recovery_decision_edit_change_idx ON veya.recovery_decision_edit USING btree (change_id)`
+- `CREATE UNIQUE INDEX recovery_decision_edit_change_uq ON veya.recovery_decision_edit USING btree (decision_id, change_id)`
+- `CREATE UNIQUE INDEX recovery_decision_edit_pk ON veya.recovery_decision_edit USING btree (id)`
+
 ### `recovery_proposal`
 
 Recovery proposal for the remaining day (US-16). Immutable; status derived in v_recovery_proposal_overview.
@@ -936,6 +982,7 @@ Columns: `proposal_id` (uuid), `daily_plan_id` (uuid), `user_id` (uuid), `plan_d
 | `activity_entry_after_insert()` | function | DEFINER | Trigger function (see triggers below). |
 | `activity_entry_guard()` | function | INVOKER | Trigger function (see triggers below). |
 | `apply_recovery_decision(IN p_user_id uuid, IN p_proposal_id uuid, IN p_decision character varying, IN p_base_version integer, IN p_selected_change_ids uuid[], INOUT p_new_version_no integer)` | procedure | DEFINER | US-18: checks ownership and baseVersion, then records ACCEPT/EDIT together with the new plan version, or REJECT without changing the plan, in the caller's transaction (NFR-09). Stale baseVersion -> VY409 (NFR-10). |
+| `apply_recovery_edit(IN p_user_id uuid, IN p_proposal_id uuid, IN p_base_version integer, IN p_edits jsonb, INOUT p_new_version_no integer)` | procedure | DEFINER | US-18 EDIT (Q12 option b): checks ownership, decision state and baseVersion under the plan row lock, validates one APPLY/SKIP per change, then stores the EDIT decision, the per-change choices and the new plan version (RECOVERY_EDITED) in the caller's transaction (NFR-09). Invalid edit -> VY400, stale -> VY409 (NFR-10). |
 | `create_plan_version(p_user_id uuid, p_plan_date date, p_expected_version integer, p_change_reason character varying, p_items jsonb)` | function | DEFINER | Creates the next immutable plan version atomically (Q2). Checks the expected version (409 on mismatch), copies recorded items unchanged (frozen, US-16) and inserts the supplied remaining items. Returns the new version number. |
 | `daily_plan_guard()` | function | INVOKER | Trigger function (see triggers below). |
 | `deviation_event_after_insert()` | function | DEFINER | Trigger function (see triggers below). |
@@ -953,6 +1000,7 @@ Columns: `proposal_id` (uuid), `daily_plan_id` (uuid), `user_id` (uuid), `plan_d
 | `plan_version_before_insert()` | function | INVOKER | Trigger function (see triggers below). |
 | `pseudonym(p_id uuid)` | function | INVOKER | Stable, non-reversible pseudonym of a user id (SHA-256) for anonymised reporting views. |
 | `recovery_change_before_insert()` | function | INVOKER | Trigger function (see triggers below). |
+| `recovery_edit_rows(p_edits jsonb)` | function | INVOKER | Parses the JSON edits of an EDIT decision (US-18) into typed rows; used only by apply_recovery_edit. |
 | `recovery_proposal_before_insert()` | function | INVOKER | Trigger function (see triggers below). |
 | `reject_update()` | function | INVOKER | Trigger: rejects UPDATE on append-only tables (history is never rewritten). |
 | `set_updated_at()` | function | INVOKER | Trigger: maintains updated_at on every UPDATE. |
@@ -984,6 +1032,7 @@ Columns: `proposal_id` (uuid), `daily_plan_id` (uuid), `user_id` (uuid), `plan_d
 | `recovery_change_before_insert` | `recovery_change` | BEFORE | INSERT | `recovery_change_before_insert` |
 | `recovery_change_immutable` | `recovery_change` | BEFORE | UPDATE | `reject_update` |
 | `recovery_decision_immutable` | `recovery_decision` | BEFORE | UPDATE | `reject_update` |
+| `recovery_decision_edit_no_update` | `recovery_decision_edit` | BEFORE | UPDATE | `reject_update` |
 | `recovery_proposal_before_insert` | `recovery_proposal` | BEFORE | INSERT | `recovery_proposal_before_insert` |
 | `recovery_proposal_immutable` | `recovery_proposal` | BEFORE | UPDATE | `reject_update` |
 | `user_consent_guard` | `user_consent` | BEFORE | UPDATE | `user_consent_guard` |

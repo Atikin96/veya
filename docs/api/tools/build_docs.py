@@ -61,7 +61,7 @@ POST_MVP = [
     ("US-38", "Could", "Light/dark theme", "Not included."),
 ]
 OPEN_QUESTIONS = [
-    ("AQ-1 (= BA Q12)", "Meaning of EDIT in US-18", "**Blocks** the EDIT variant of `POST /api/v1/recovery-proposals/{proposalId}/decision`. The database supports applying a subset of changes (`selectedChangeIds`); BA Fig. B.10 shows an Edit action per proposed item (value editing). ACCEPT and REJECT are not affected."),
+    ("AQ-1 (= BA Q12)", "Meaning of EDIT in US-18", "**Agreed 2026-12-09 (option b).** EDIT carries one APPLY/SKIP choice per proposed change; an applied meal may use another meal of the same slot, a portion (25-200 %) and a time, an applied workout another exercise, duration and time (BA Fig. B.10). Edited values are re-checked against the hard constraints (400 `INVALID_EDIT`)."),
     ("AQ-2", "403 or 404 for another user's resource", "US-30/NFR-08 require 401/403. Contract: 403 `ACCESS_DENIED` for an existing resource of another user, 404 for a non-existing id. The database routines report \"not found or not owned\" as `VY404`, so the API must check ownership before calling them. Needs backend confirmation."),
     ("AQ-3", "Adding/removing items of an existing plan", "**Blocked functionality (no endpoint).** The BA defines only initial planning (US-09/US-12), replacements (US-10/US-14) and recovery. Adding a workout to an already saved plan is not specified and the database has no version reason for it. Until decided, all items are sent when the plan is saved."),
     ("AQ-4", "Consents at registration", "Which consent documents are mandatory at registration (PROPOSED: both current versions) and what happens after the health-data consent is withdrawn (LEG-2)."),
@@ -228,14 +228,13 @@ def build_catalogue() -> str:
         "# VEYA REST API — endpoint catalogue (MVP contract draft)",
         "",
         "> **Generated from [`openapi.yaml`](openapi.yaml) by `tools/build_docs.py` — do not edit by hand.**",
-        "> Status 2026-11-22: **IMPLEMENTED** operations are served by the running backend and verified over real HTTP by",
+        "> Status 2026-12-09: **IMPLEMENTED** operations are served by the running backend and verified over real HTTP by",
         "> the API integration tests (`backend/src/test/java/com/veya/api`, responses validated against this contract).",
         "> **PARTIAL** operations work with the limitation stated in their notes. **PLANNED** operations are documented only;",
         "> no controller exists yet, so those requests cannot succeed against the running backend.",
         "",
         f"Operations: **{len(ops)}** — IMPLEMENTED {counts['IMPLEMENTED']}, PLANNED {counts['PLANNED']}, "
         f"PARTIAL {counts['PARTIAL']}, BLOCKED {counts['BLOCKED']} (fully blocked operations). "
-        "One operation variant is blocked: **EDIT** of a recovery proposal (Q12). "
         "One function without endpoint is blocked: adding items to an existing plan (AQ-3).",
         "",
         "Sources: BA `docs/BA_Malafei_Mikita.docx` (Table 2.8 API contract, Appendix A stories, UC-01/UC-02, Fig. B.4/B.5/B.10,",
@@ -268,7 +267,7 @@ def build_catalogue() -> str:
     for i, (tag, path, method, op) in enumerate(ops, 1):
         src = "BA" if op["x-veya-contract-source"].startswith("BA") else (
             "Actuator" if "Actuator" in op["x-veya-contract-source"] else "PROPOSED")
-        status = op["x-veya-status"] + (" (EDIT BLOCKED)" if op["operationId"] == "decideRecoveryProposal" else "")
+        status = op["x-veya-status"]
         out.append(f"| {i} | {tag} | [`{method.upper()} {path}`](#{anchor(method, path)}) | `{op['operationId']}` | "
                    f"{', '.join(op['x-veya-stories'])} | {'public' if is_public(op) else 'JWT'} | {status} | {src} |")
     out += ["", "## Traceability - 27 Must user stories", "",
@@ -337,7 +336,7 @@ def endpoint_section(path, method, op) -> list[str]:
     out = [f"### `{method.upper()} {path}`", "",
            f"**{op['summary'].split('] ', 1)[-1]}** — operationId `{op['operationId']}`", "",
            "| | |", "|---|---|",
-           f"| Status | **{status}**{' — EDIT variant BLOCKED (Q12)' if op['operationId'] == 'decideRecoveryProposal' else ''} |",
+           f"| Status | **{status}** |",
            f"| Module | `{op['x-veya-module']}` |",
            f"| BA stories | {', '.join(op['x-veya-stories'])} |",
            f"| Acceptance criteria | {op['x-veya-acceptance']} |",

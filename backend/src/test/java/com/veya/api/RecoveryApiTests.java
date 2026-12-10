@@ -208,7 +208,23 @@ class RecoveryApiTests extends ApiTestSupport {
                         DECISION,
                         DECISION.replace("{proposalId}", proposalId),
                         anna.token(),
-                        Map.of("decision", "EDIT", "baseVersion", 1, "selectedChangeIds", List.of(UUID.randomUUID()))),
+                        Map.of("decision", "EDIT", "baseVersion", 1)),
+                400,
+                "VALIDATION_FAILED"); // EDIT needs the per-change choices
+        assertProblem(
+                expect(
+                        400,
+                        "POST",
+                        DECISION,
+                        DECISION.replace("{proposalId}", proposalId),
+                        anna.token(),
+                        Map.of(
+                                "decision",
+                                "EDIT",
+                                "baseVersion",
+                                1,
+                                "edits",
+                                List.of(Map.of("changeId", UUID.randomUUID(), "action", "APPLY")))),
                 400,
                 "INVALID_EDIT");
 
@@ -324,10 +340,175 @@ class RecoveryApiTests extends ApiTestSupport {
                                 "REJECT",
                                 "baseVersion",
                                 1,
-                                "selectedChangeIds",
-                                List.of(UUID.randomUUID()))),
+                                "edits",
+                                List.of(Map.of("changeId", UUID.randomUUID(), "action", "SKIP")))),
                 400,
                 "VALIDATION_FAILED");
+    }
+
+    /** One APPLY/SKIP choice per change: the dinner change with the given values, every other change skipped. */
+    private static List<Map<String, Object>> edits(JsonNode proposal, String dinnerKey, Map<String, Object> dinner) {
+        List<Map<String, Object>> edits = new ArrayList<>();
+        for (JsonNode change : proposal.get("changes")) {
+            Map<String, Object> edit = new HashMap<>();
+            edit.put("changeId", change.get("changeId").asString());
+            if (dinnerKey.equals(change.get("targetItemKey").asString(null))) {
+                edit.put("action", "APPLY");
+                edit.putAll(dinner);
+            } else {
+                edit.put("action", "SKIP");
+            }
+            edits.add(edit);
+        }
+        return edits;
+    }
+
+    @Test
+    @DisplayName(
+            "US-18 EDIT (Q12 b): edited dinner (other meal, 75 % portion, 19:00) applied, other changes skipped -> version 2")
+    void editEndToEnd() {
+        TestUser user = newUser("edit");
+        String date = "2026-11-16";
+        JsonNode plan = annaDay(user, date);
+        String planId = plan.get("planId").asString();
+        String dinner = itemKey(plan, "DINNER");
+        deviate(user, plan, date);
+        JsonNode proposal = expect(201, "POST", PROPOSALS, path(PROPOSALS, planId, null), user.token(), null)
+                .json();
+        String proposalId = proposal.get("proposalId").asString();
+        String competing = expect(201, "POST", PROPOSALS, path(PROPOSALS, planId, null), user.token(), null)
+                .json()
+                .get("proposalId")
+                .asString();
+        String uri = DECISION.replace("{proposalId}", proposalId);
+        String proposed = proposal.toString().contains("Buckwheat with chicken")
+                ? "Tofu vegetable stir-fry"
+                : "Buckwheat with chicken";
+
+        // Invalid edits: excluded ingredient (FISH), meal of another slot, portion out of range -> 400, nothing stored
+        JsonNode fish = expect(
+                        400,
+                        "POST",
+                        DECISION,
+                        uri,
+                        user.token(),
+                        Map.of(
+                                "decision",
+                                "EDIT",
+                                "baseVersion",
+                                1,
+                                "edits",
+                                edits(proposal, dinner, Map.of("mealId", planning.mealId("Salmon with potatoes")))))
+                .json();
+        assertThat(fish.get("code").asString()).isEqualTo("INVALID_EDIT");
+        assertThat(fish.get("errors").get(0).get("field").asString()).matches("edits\\[\\d+]\\.mealId");
+        assertProblem(
+                expect(
+                        400,
+                        "POST",
+                        DECISION,
+                        uri,
+                        user.token(),
+                        Map.of(
+                                "decision",
+                                "EDIT",
+                                "baseVersion",
+                                1,
+                                "edits",
+                                edits(proposal, dinner, Map.of("mealId", planning.mealId("Oatmeal with banana"))))),
+                400,
+                "INVALID_EDIT");
+        assertProblem(
+                expect(
+                        400,
+                        "POST",
+                        DECISION,
+                        uri,
+                        user.token(),
+                        Map.of(
+                                "decision",
+                                "EDIT",
+                                "baseVersion",
+                                1,
+                                "edits",
+                                edits(proposal, dinner, Map.of("portionPercent", 300)))),
+                400,
+                "VALIDATION_FAILED");
+        assertThat(versions(planId)).isEqualTo(1);
+
+        JsonNode edited = expect(
+                        200,
+                        "POST",
+                        DECISION,
+                        uri,
+                        user.token(),
+                        Map.of(
+                                "decision",
+                                "EDIT",
+                                "baseVersion",
+                                1,
+                                "edits",
+                                edits(
+                                        proposal,
+                                        dinner,
+                                        Map.of(
+                                                "mealId",
+                                                planning.mealId(proposed),
+                                                "portionPercent",
+                                                75,
+                                                "plannedTime",
+                                                "19:00"))))
+                .json();
+        JsonNode v2 = edited.get("plan");
+        assertThat(edited.get("decision").asString()).isEqualTo("EDIT");
+        assertThat(v2.get("activeVersion").asInt()).isEqualTo(2);
+        assertThat(v2.get("changeReason").asString()).isEqualTo("RECOVERY_EDITED");
+        assertThat(v2.get("recoveryRequired").asBoolean()).isFalse();
+        double catalogueKcal = jdbc.queryForObject(
+                "SELECT kcal FROM veya.v_meal_nutrition WHERE meal_name = ?", Double.class, proposed);
+        for (JsonNode item : v2.get("items")) {
+            if (item.get("itemKey").asString().equals(dinner)) {
+                assertThat(item.get("meal").get("name").asString()).isEqualTo(proposed);
+                assertThat(item.get("plannedTime").asString()).isEqualTo("19:00");
+                assertThat(item.get("plannedKcal").asDouble())
+                        .isCloseTo(catalogueKcal * 0.75, org.assertj.core.data.Offset.offset(0.051));
+            }
+            assertThat(item.get("status").asString()).isNotEqualTo("REMOVED");
+        }
+        assertThat(v2.toString()).doesNotContain("Bodyweight circuit"); // the added workout was skipped
+        assertThat(expect(200, "GET", PROPOSAL, PROPOSAL.replace("{proposalId}", proposalId), user.token(), null)
+                        .json()
+                        .get("status")
+                        .asString())
+                .isEqualTo("EDITED");
+
+        // NFR-10: the competing proposal is now stale; a repeated EDIT is already decided
+        JsonNode stale = expect(
+                        409,
+                        "POST",
+                        DECISION,
+                        DECISION.replace("{proposalId}", competing),
+                        user.token(),
+                        Map.of(
+                                "decision",
+                                "EDIT",
+                                "baseVersion",
+                                1,
+                                "edits",
+                                List.of(Map.of("changeId", UUID.randomUUID(), "action", "APPLY"))))
+                .json();
+        assertThat(stale.get("code").asString()).isEqualTo("STALE_PLAN_VERSION");
+        assertProblem(
+                expect(
+                        409,
+                        "POST",
+                        DECISION,
+                        uri,
+                        user.token(),
+                        Map.of("decision", "EDIT", "baseVersion", 1, "edits", edits(proposal, dinner, Map.of()))),
+                409,
+                "PROPOSAL_ALREADY_DECIDED");
+        assertThat(versions(planId)).isEqualTo(2);
     }
 
     @Test

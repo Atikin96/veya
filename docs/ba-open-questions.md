@@ -24,7 +24,7 @@ Status values: `OPEN` · `AGREED` · `BA UPDATED` (fixed in the BA, entry kept f
 | Q9 | Module boundaries vs Fig. B.4 / Fig. B.12 | Keep the CLAUDE.md module split | AGREED |
 | Q10 | Content of the day summary (US-20) vs history browsing (US-21, Should) | Follow US-20 criteria, no history browsing | AGREED |
 | Q11 | PostgreSQL 17 (project) vs reference [23] (PostgreSQL 18 docs) | Keep PostgreSQL 17 | AGREED |
-| Q12 | Meaning of EDIT in US-18 | Provisional: apply a selected subset of the proposal's changes | OPEN |
+| Q12 | Meaning of EDIT in US-18 | (b): per change APPLY/SKIP; applied items may be edited (same-slot meal, portion 25–200 %, exercise, duration, time), re-validated against hard constraints | AGREED |
 | Q13 | How adulthood is confirmed at registration (Q8 mechanism) | Explicit "I am at least 18" confirmation stored as `adult_confirmed_at`; no birth date | AGREED |
 
 ---
@@ -168,9 +168,20 @@ Status values: `OPEN` · `AGREED` · `BA UPDATED` (fixed in the BA, entry kept f
     Table 2.8 ("400 invalid edit") point to user-modified values that the server must validate.
   - US-18, UC-01 step 7 and Fig. B.2/B.4/B.5 only name EDIT; none of them limits it to choosing a subset.
   - Nothing in the BA contradicts (b); subset selection can be expressed as part of (b) (unchanged item kept).
-- **Decision:** — **Date:** — (awaiting the team's choice; proposed: (b) = per-change edit of the proposed
-  item - other meal/exercise, portion kcal/macros, duration, time - re-validated against hard constraints by the
-  application, with invalid edits -> 400; the database stores the edited values as the new plan version.)
+- **Decision:** **AGREED — (b), which includes subset selection.** **Date:** 2026-12-09
+  - EDIT carries exactly one choice per proposed change: `APPLY` or `SKIP`. A skipped change keeps the original
+    item (an ADD is not added); at least one change must be applied (skipping everything is a REJECT).
+  - An applied **meal** change may use another catalogue meal **of the same meal slot**, a **portion** of
+    25–200 % of the catalogue serving, and another planned time. Planned kcal/macros are the catalogue values scaled
+    by the portion; the client never sends nutrition values.
+  - An applied **workout** change may use another catalogue exercise, a duration (1–600 min) and another time.
+  - A REMOVE change takes no values (APPLY removes the item, SKIP keeps it).
+  - Every edited value is re-validated against the same hard constraints as US-16 (exclusions, available time,
+    equipment); invalid edits -> 400 `INVALID_EDIT` with field errors, nothing stored.
+  - Ownership and baseVersion are checked again under the plan row lock (stale -> 409, NFR-10); the decision, the
+    per-change choices (`recovery_decision_edit`) and the new plan version (`RECOVERY_EDITED`) are saved in one
+    transaction (NFR-09) by `apply_recovery_edit` (migration V11). The provisional subset-only path of
+    `apply_recovery_decision` (V7) stays in the database but is no longer used by the API.
 
 ## Q13. How is adulthood confirmed (mechanism for Q8)?
 

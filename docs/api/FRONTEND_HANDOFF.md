@@ -208,8 +208,9 @@ Request names are prefixed **[IMPLEMENTED]**, **[PLANNED]** or **[BLOCKED Q12]**
 Full list with proposals: [API_ENDPOINTS.md → Open questions](API_ENDPOINTS.md#open-questions). Most relevant for
 the frontend:
 
-1. **Q12 / AQ-1 - EDIT of a recovery proposal.** Choose only some changes, or also edit values per item (Fig. B.10
-   shows an "Edit" link per change)? Until decided, implement ACCEPT and REJECT only.
+1. **Q12 / AQ-1 - EDIT of a recovery proposal.** Agreed 2026-12-09 (option b): one APPLY/SKIP choice per change,
+   applied items may be edited (same-slot meal, portion, exercise, duration, time). Contract: `DecisionRequest.edits`
+   in `openapi.yaml`.
 2. **AQ-2 - 403 or 404 for another user's resource.** The BA (US-30, NFR-08) requires 401/403; the contract uses
    403 `ACCESS_DENIED` for another user's existing resource and 404 for an unknown id. The database reports both
    cases as "not found" (`VY404`), so this still needs backend confirmation - handle both 403 and 404 in the UI.

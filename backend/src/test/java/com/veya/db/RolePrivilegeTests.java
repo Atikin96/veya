@@ -180,7 +180,7 @@ class RolePrivilegeTests extends DatabaseTestSupport {
                 .contains("***@"));
         assertThat(readonly.queryForObject(
                         "SELECT count(*) FROM flyway_schema_history WHERE version IS NOT NULL", Integer.class))
-                .isEqualTo(10);
+                .isEqualTo(11);
     }
 
     @Test

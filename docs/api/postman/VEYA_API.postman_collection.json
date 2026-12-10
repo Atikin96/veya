@@ -1269,7 +1269,7 @@
           ]
         },
         {
-          "name": "[PARTIAL] ACCEPT the proposal",
+          "name": "[IMPLEMENTED] ACCEPT the proposal",
           "request": {
             "method": "POST",
             "header": [
@@ -1295,7 +1295,7 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 200. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 200. Stories: US-18.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"ACCEPT\",\n  \"baseVersion\": {{proposalBaseVersion}}\n}",
@@ -1371,7 +1371,7 @@
           ]
         },
         {
-          "name": "[PARTIAL] ACCEPT a stale proposal",
+          "name": "[IMPLEMENTED] ACCEPT a stale proposal",
           "request": {
             "method": "POST",
             "header": [
@@ -1397,7 +1397,7 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 409. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 409. Stories: US-18.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"ACCEPT\",\n  \"baseVersion\": 1\n}",
@@ -1473,7 +1473,7 @@
           ]
         },
         {
-          "name": "[PARTIAL] Decide the same proposal again",
+          "name": "[IMPLEMENTED] Decide the same proposal again",
           "request": {
             "method": "POST",
             "header": [
@@ -1499,7 +1499,7 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 409. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 409. Stories: US-18.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"ACCEPT\",\n  \"baseVersion\": 1\n}",
@@ -7529,7 +7529,7 @@
           ]
         },
         {
-          "name": "[PARTIAL] ACCEPT the proposal",
+          "name": "[IMPLEMENTED] ACCEPT the proposal",
           "request": {
             "method": "POST",
             "header": [
@@ -7555,7 +7555,7 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 200. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 200. Stories: US-18.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"ACCEPT\",\n  \"baseVersion\": {{proposalBaseVersion}}\n}",
@@ -7631,7 +7631,7 @@
           ]
         },
         {
-          "name": "[PARTIAL] ACCEPT a stale proposal",
+          "name": "[IMPLEMENTED] ACCEPT a stale proposal",
           "request": {
             "method": "POST",
             "header": [
@@ -7657,7 +7657,7 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 409. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 409. Stories: US-18.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"ACCEPT\",\n  \"baseVersion\": 1\n}",
@@ -7733,7 +7733,7 @@
           ]
         },
         {
-          "name": "[PARTIAL] Decide the same proposal again",
+          "name": "[IMPLEMENTED] Decide the same proposal again",
           "request": {
             "method": "POST",
             "header": [
@@ -7759,7 +7759,7 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 409. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 409. Stories: US-18.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"ACCEPT\",\n  \"baseVersion\": 1\n}",
@@ -7835,7 +7835,7 @@
           ]
         },
         {
-          "name": "[PARTIAL] REJECT a proposal",
+          "name": "[IMPLEMENTED] REJECT a proposal",
           "request": {
             "method": "POST",
             "header": [
@@ -7861,7 +7861,7 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 200. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 200. Stories: US-18.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"REJECT\",\n  \"baseVersion\": {{proposalBaseVersion}}\n}",
@@ -7936,7 +7936,7 @@
           ]
         },
         {
-          "name": "[PARTIAL] Invalid decision value",
+          "name": "[IMPLEMENTED] Invalid decision value",
           "request": {
             "method": "POST",
             "header": [
@@ -7962,7 +7962,7 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 400. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 400. Stories: US-18.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"decision\": \"MAYBE\",\n  \"baseVersion\": 1\n}",
@@ -8038,7 +8038,7 @@
           ]
         },
         {
-          "name": "[BLOCKED Q12] EDIT a proposal (BLOCKED - Q12 open)",
+          "name": "[IMPLEMENTED] EDIT without per-change choices",
           "request": {
             "method": "POST",
             "header": [
@@ -8064,10 +8064,10 @@
                 "decision"
               ]
             },
-            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 200. Stories: US-18.\n\n**PARTIAL** - implemented with a limitation: PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested).\n\n**BLOCKED by Q12** - the EDIT request shape is provisional and may change.",
+            "description": "operationId: `decideRecoveryProposal` · path: `/api/v1/recovery-proposals/{proposalId}/decision` · method: `POST`\n\nExpected: HTTP 400. Stories: US-18.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"decision\": \"EDIT\",\n  \"baseVersion\": {{proposalBaseVersion}},\n  \"selectedChangeIds\": [\n    \"{{firstChangeId}}\"\n  ]\n}",
+              "raw": "{\n  \"decision\": \"EDIT\",\n  \"baseVersion\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8081,15 +8081,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"status is 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.test(\"response has required fields\", function () { pm.expect(pm.response.json()).to.include.all.keys([\"decidedAt\", \"decision\", \"plan\", \"proposalId\"]); });"
+                  "pm.test(\"status is 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"RFC 9457 problem details\", function () { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"); pm.expect(pm.response.json()).to.have.property(\"code\"); });",
+                  "pm.test(\"error code VALIDATION_FAILED\", function () { pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"); });"
                 ]
               }
             }
           ],
           "response": [
             {
-              "name": "Documented 200 (from OpenAPI, not a recorded run)",
+              "name": "Documented 400 (from OpenAPI, not a recorded run)",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -8117,7 +8118,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"decision\": \"EDIT\",\n  \"baseVersion\": {{proposalBaseVersion}},\n  \"selectedChangeIds\": [\n    \"{{firstChangeId}}\"\n  ]\n}",
+                  "raw": "{\n  \"decision\": \"EDIT\",\n  \"baseVersion\": 1\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -8126,14 +8127,14 @@
                 }
               },
               "status": "Documented",
-              "code": 200,
+              "code": 400,
               "header": [
                 {
                   "key": "Content-Type",
-                  "value": "application/json"
+                  "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"proposalId\": \"c0000000-0000-4000-8000-000000000001\",\n  \"decision\": \"ACCEPT\",\n  \"decidedAt\": \"2026-11-16T18:05:00Z\",\n  \"plan\": {\n    \"planId\": \"5e0c7f4a-1b2d-4c3e-9f8a-7b6c5d4e3f21\",\n    \"date\": \"2026-11-16\",\n    \"activeVersion\": 2,\n    \"changeReason\": \"RECOVERY_ACCEPTED\",\n    \"versionCreatedAt\": \"2026-11-16T18:05:00Z\",\n    \"recoveryRequired\": false,\n    \"items\": [\n      {\n        \"itemKey\": \"b0000000-0000-4000-8000-000000000201\",\n        \"itemType\": \"MEAL\",\n        \"mealSlot\": \"BREAKFAST\",\n        \"plannedTime\": \"08:00\",\n        \"meal\": {\n          \"mealId\": 1,\n          \"name\": \"Oatmeal with banana\"\n        },\n        \"exercise\": null,\n        \"plannedKcal\": 426.4,\n        \"plannedProteinG\": 17.2,\n        \"plannedFatG\": 9.4,\n        \"plannedCarbsG\": 72.0,\n        \"durationMin\": null,\n        \"status\": \"COMPLETED\"\n      },\n      {\n        \"itemKey\": \"b0000000-0000-4000-8000-000000000202\",\n        \"itemType\": \"MEAL\",\n        \"mealSlot\": \"LUNCH\",\n        \"plannedTime\": \"13:00\",\n        \"meal\": {\n          \"mealId\": 4,\n          \"name\": \"Chicken rice bowl\"\n        },\n        \"exercise\": null,\n        \"plannedKcal\": 629.9,\n        \"plannedProteinG\": 54.7,\n        \"plannedFatG\": 16.4,\n        \"plannedCarbsG\": 63.0,\n        \"durationMin\": null,\n        \"status\": \"COMPLETED\"\n      },\n      {\n        \"itemKey\": \"b0000000-0000-4000-8000-000000000204\",\n        \"itemType\": \"WORKOUT\",\n        \"mealSlot\": null,\n        \"plannedTime\": \"18:00\",\n        \"meal\": null,\n        \"exercise\": {\n          \"exerciseId\": 1,\n          \"name\": \"Running, 10 km/h\"\n        },\n        \"plannedKcal\": null,\n        \"plannedProteinG\": null,\n        \"plannedFatG\": null,\n        \"plannedCarbsG\": null,\n        \"durationMin\": 30,\n        \"status\": \"SKIPPED\"\n      },\n      {\n        \"itemKey\": \"b0000000-0000-4000-8000-000000000203\",\n        \"itemType\": \"MEAL\",\n        \"mealSlot\": \"DINNER\",\n        \"plannedTime\": \"19:30\",\n        \"meal\": {\n          \"mealId\": 8,\n          \"name\": \"Tofu vegetable stir-fry\"\n        },\n        \"exercise\": null,\n        \"plannedKcal\": 565.4,\n        \"plannedProteinG\": 25.4,\n        \"plannedFatG\": 20.6,\n        \"plannedCarbsG\": 72.3,\n        \"durationMin\": null,\n        \"status\": \"PLANNED\"\n      },\n      {\n        \"itemKey\": \"6c7d8e9f-a0b1-4c2d-8e3f-4a5b6c7d8e9f\",\n        \"itemType\": \"WORKOUT\",\n        \"mealSlot\": null,\n        \"plannedTime\": \"20:30\",\n        \"meal\": null,\n        \"exercise\": {\n          \"exerciseId\": 3,\n          \"name\": \"Bodyweight circuit\"\n        },\n        \"plannedKcal\": null,\n        \"plannedProteinG\": null,\n        \"plannedFatG\": null,\n        \"plannedCarbsG\": null,\n        \"durationMin\": 20,\n        \"status\": \"PLANNED\"\n      }\n    ]\n  }\n}",
+              "body": "{\n  \"type\": \"https://veya.example/problems/validation-failed\",\n  \"title\": \"Request is not valid\",\n  \"status\": 400,\n  \"code\": \"VALIDATION_FAILED\",\n  \"detail\": \"One or more fields are invalid.\",\n  \"instance\": \"/api/v1/recovery-proposals/c0000000-0000-4000-8000-000000000001/decision\",\n  \"errors\": [\n    {\n      \"field\": \"decision\",\n      \"message\": \"must be one of ACCEPT, EDIT, REJECT\",\n      \"rejectedValue\": \"MAYBE\"\n    }\n  ]\n}",
               "_postman_previewlanguage": "json"
             }
           ]

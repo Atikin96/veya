@@ -7,7 +7,7 @@ Design and operating documentation of the VEYA relational database. Requirements
 |---|---|
 | [er-diagram.md](er-diagram.md) | Logical ER diagram (Mermaid) and mapping to BA Fig. B.11 |
 | [data-dictionary.md](data-dictionary.md) | Every table, column, type, key, constraint, index, view, routine and trigger (generated from the catalog) |
-| `backend/src/main/resources/db/migration/V1..V10` | Flyway migrations - the only way the schema changes |
+| `backend/src/main/resources/db/migration/V1..V11` | Flyway migrations - the only way the schema changes |
 | `infra/postgres/initdb/01-create-roles.sh` | Cluster roles (login/group), database-level privileges |
 | `infra/postgres/seed/demo_data.sql` | Reproducible synthetic demo/test data (normal and edge cases) |
 | `infra/postgres/scripts/verify_database.sql` | Read-only verification report |
@@ -21,7 +21,7 @@ Design and operating documentation of the VEYA relational database. Requirements
 | **Minimum** — data dictionary (tables, columns, types, keys, data-quality expectations; layers) | [data-dictionary.md](data-dictionary.md) ("Layers", "Data quality expectations", one section per table) |
 | Integrity and transaction handling described | §4, §5 |
 | Logical schema with main blocks (colour-coded) / ER diagram | [er-diagram.md](er-diagram.md) §0 (blocks), §1–§2 (ER) |
-| DDL script | Flyway migrations `V1..V10` ([folder](../../backend/src/main/resources/db/migration)) |
+| DDL script | Flyway migrations `V1..V11` ([folder](../../backend/src/main/resources/db/migration)) |
 | Modern RDBMS; 3NF; enough tables and relationship types | PostgreSQL 17; §2; §1 (30 tables; 1:1, 1:0..1, 1:N, M:N) |
 | PK/FK, NOT NULL/UNIQUE/CHECK, meaningful types for every table | §3, §4, data dictionary |
 | Structure created by migrations, kept in Git | §10 |
@@ -146,6 +146,12 @@ PostgreSQL default isolation **READ COMMITTED** plus explicit row locks:
   locks the plan row, checks ownership (VY404), "already decided" and `baseVersion` = proposal base = active
   version (VY409), then **in the caller's transaction** inserts the decision and, for ACCEPT/EDIT, the new
   version, resolves deviation events and clears `recovery_required`. REJECT records only the decision.
+  The API uses it for ACCEPT and REJECT; its subset-only EDIT path (V7) is kept but no longer used.
+* `CALL apply_recovery_edit(user, proposal, baseVersion, edits jsonb)` - US-18 EDIT (Q12 option b, V11): same
+  lock, ownership and version checks; requires exactly one APPLY/SKIP per change of the proposal (at least one
+  APPLY) and values that fit the change (VY400 otherwise), then creates the `RECOVERY_EDITED` version from the
+  applied (possibly edited) items, records the EDIT decision and one immutable `recovery_decision_edit` row per
+  change, resolves deviation events and clears `recovery_required` - all in the caller's transaction (NFR-09).
 * Two concurrent decisions on the same plan are serialised by the row lock; after the first commits, the
   second re-reads the locked row (READ COMMITTED re-check), sees the new version and fails with VY409.
   Verified by `RecoveryDecisionTests.concurrentDecisions` (two connections, one holds the lock).
@@ -267,6 +273,7 @@ account has a usable password - LEG-8).
 | V8 | views |
 | V9 | object privileges |
 | V10 | reference and catalogue data |
+| V11 | Recovery EDIT: `recovery_decision_edit`, `apply_recovery_edit` (Q12 option b) |
 
 * Rules: never edit a migration after it has been applied to a shared database or pushed; add `V11__…` instead.
   Every new table/column gets a `COMMENT`, and the data dictionary is regenerated
@@ -305,6 +312,7 @@ operations for the app role, read-only and admin limits), `PlanVersioningTests`,
   verified with `EXPLAIN ANALYZE` on bulk data.
 * No password or key is stored in the repository: `infra/generate-env.sh` writes random passwords to the
   git-ignored `infra/.env`; tests generate random passwords per run.
-* **Open: Q12 (meaning of EDIT).** The database implements EDIT as applying a selected subset of the proposal's
-  changes; the BA (Fig. B.10) also shows editing individual proposed items. See `ba-open-questions.md`.
+* Q12 is agreed (2026-12-09, option b): EDIT applies or skips each proposed change and may edit the applied item
+  (same-slot meal, portion 25–200 %, exercise, duration, time); see `ba-open-questions.md`. `RecoveryEditTests`
+  covers it (edited values, skip, VY400/VY404/VY409, immutability, injected-failure rollback, EDIT vs ACCEPT race).
 * Q13 is agreed: registration requires an explicit "at least 18" confirmation stored as `adult_confirmed_at`.

@@ -192,6 +192,21 @@ public class RecoveryRepository {
                 .orElse(null);
     }
 
+    /**
+     * {@code CALL apply_recovery_edit} (V11, US-18 EDIT): stores the EDIT decision, one row per change choice and the
+     * new plan version (RECOVERY_EDITED) in the caller's transaction; returns the new version number.
+     * {@code editsJson} is the JSON array described in V11 (one element per change).
+     */
+    public Integer decideEdit(UUID userId, UUID proposalId, int baseVersion, String editsJson) {
+        return jdbc.sql("CALL apply_recovery_edit(:user, :proposal, :base, CAST(:edits AS jsonb), NULL)")
+                .param("user", userId)
+                .param("proposal", proposalId)
+                .param("base", baseVersion)
+                .param("edits", editsJson)
+                .query((rs, n) -> rs.getObject(1, Integer.class))
+                .single();
+    }
+
     public Optional<DecisionRow> decision(UUID proposalId) {
         return jdbc.sql("SELECT decision, decided_at FROM recovery_decision WHERE proposal_id = :id")
                 .param("id", proposalId)

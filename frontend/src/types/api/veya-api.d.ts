@@ -719,16 +719,22 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * [PARTIAL] ACCEPT or REJECT a proposal (EDIT is BLOCKED by Q12)
+         * [IMPLEMENTED] ACCEPT, EDIT or REJECT a proposal
          * @description Explicit user decision (US-18). The server checks ownership and that `baseVersion` equals both the proposal's
          *     base version and the active plan version, then:
          *
          *     * **ACCEPT** - saves the decision **and** the new plan version in one transaction (NFR-09); open deviations are
          *       resolved and `recoveryRequired` becomes false;
          *     * **REJECT** - records the decision; the active plan stays unchanged and `recoveryRequired` stays true;
-         *     * **EDIT** - **BLOCKED (Q12 OPEN)**. The database can currently apply a selected subset of the proposal's changes
-         *       (`selectedChangeIds`), but the BA mockup (Fig. B.10) also shows editing the values of individual proposed
-         *       items. The EDIT request schema is therefore not final and must not be implemented by the client yet.
+         *     * **EDIT** (Q12 agreed, option (b); BA Fig. B.10) - `edits` holds exactly one choice for **every** change of the
+         *       proposal: `SKIP` keeps the original item (an ADD is not added), `APPLY` applies the change, optionally with
+         *       edited values. A meal change may use another catalogue meal **of the same slot** (`mealId`), a portion
+         *       (`portionPercent`, 25-200 % of the catalogue serving) and a time; a workout change another exercise
+         *       (`exerciseId`), duration and time. A REMOVE change and a SKIP take no values. Planned nutrition is always the
+         *       catalogue value scaled by the portion (never sent by the client). Edited values must pass the same hard
+         *       constraints as every planning feature (exclusions, available time, equipment - US-16), otherwise
+         *       400 `INVALID_EDIT` with field errors (`edits[i].field`). At least one change must be applied (skipping all is
+         *       a REJECT). Decision, choices and the new plan version (`RECOVERY_EDITED`) are saved in one transaction (NFR-09).
          *
          *     Stale `baseVersion` -> 409 and nothing changes (NFR-10). Invalid decision or edit -> 400.
          */
@@ -1352,14 +1358,32 @@ export interface components {
             totals: components["schemas"]["RecoveryTotals"];
         };
         DecisionRequest: {
-            /**
-             * @description EDIT is BLOCKED until Q12 is decided.
-             * @enum {string}
-             */
+            /** @enum {string} */
             decision: "ACCEPT" | "EDIT" | "REJECT";
             baseVersion: number;
-            /** @description PROVISIONAL, EDIT only (Q12 OPEN): changes of this proposal to apply. Must be absent for ACCEPT and REJECT. Editing values of proposed items is not specified yet. */
-            selectedChangeIds?: string[];
+            /** @description EDIT only (required), absent for ACCEPT and REJECT: exactly one choice per change of the proposal (Q12 option b). */
+            edits?: components["schemas"]["ChangeEdit"][];
+        };
+        /** @description Choice for one proposed change (US-18 EDIT). Omitted values mean "as proposed". Meal changes take mealId, portionPercent and plannedTime; workout changes exerciseId, durationMin and plannedTime; SKIP and REMOVE changes take no values. */
+        ChangeEdit: {
+            /** Format: uuid */
+            changeId: string;
+            /** @enum {string} */
+            action: "APPLY" | "SKIP";
+            /**
+             * Format: int64
+             * @description Another catalogue meal of the same slot.
+             */
+            mealId?: number;
+            /**
+             * Format: int64
+             * @description Another catalogue exercise.
+             */
+            exerciseId?: number;
+            plannedTime?: components["schemas"]["LocalTime"];
+            durationMin?: number;
+            /** @description Portion of the catalogue serving; planned nutrition is scaled by it (default 100). */
+            portionPercent?: number;
         };
         DecisionResult: {
             /** Format: uuid */
@@ -3931,7 +3955,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Decision recorded; the active plan (new version for ACCEPT, unchanged for REJECT). */
+            /** @description Decision recorded; the active plan (new version for ACCEPT and EDIT, unchanged for REJECT). */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -6,6 +6,8 @@ import com.veya.planning.api.PlanResponse.ExerciseRef;
 import com.veya.planning.api.PlanResponse.ItemRef;
 import com.veya.planning.api.PlanResponse.MealRef;
 import com.veya.planning.api.PlanResponse.Plan;
+import com.veya.recovery.application.RecoveryEdits;
+import com.veya.recovery.application.RecoveryEdits.EditRequest;
 import com.veya.recovery.application.RecoveryService;
 import com.veya.recovery.application.RecoveryService.Decision;
 import com.veya.recovery.application.RecoveryService.Proposal;
@@ -13,12 +15,15 @@ import com.veya.recovery.domain.RecoveryEngine.Totals;
 import com.veya.recovery.infrastructure.RecoveryRepository.ChangeRow;
 import com.veya.shared.web.ApiException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
@@ -37,11 +42,34 @@ public class RecoveryController {
 
     public record CreateRecoveryProposalRequest(Integer baseVersion) {}
 
+    /** EDIT: one choice per change of the proposal (US-18, Q12 option b); absent for ACCEPT and REJECT. */
     public record DecisionRequest(
             @NotNull @Pattern(regexp = "ACCEPT|EDIT|REJECT", message = "must be one of ACCEPT, EDIT, REJECT")
                     String decision,
             @NotNull @Min(1) Integer baseVersion,
-            @Size(min = 1) List<@NotNull UUID> selectedChangeIds) {}
+            @Size(min = 1, max = 100) List<@NotNull @Valid ChangeEdit> edits) {}
+
+    /** Choice for one proposed change; omitted values mean "as proposed". */
+    public record ChangeEdit(
+            @NotNull UUID changeId,
+            @NotNull @Pattern(regexp = "APPLY|SKIP", message = "must be APPLY or SKIP") String action,
+            @Positive Long mealId,
+            @Positive Long exerciseId,
+            @Pattern(regexp = "^([01][0-9]|2[0-3]):[0-5][0-9]$", message = "must be HH:mm") String plannedTime,
+            @Min(1) @Max(600) Integer durationMin,
+            @Min(RecoveryEdits.MIN_PORTION) @Max(RecoveryEdits.MAX_PORTION) Integer portionPercent) {
+
+        EditRequest toRequest() {
+            return new EditRequest(
+                    changeId,
+                    action,
+                    mealId,
+                    exerciseId,
+                    plannedTime == null ? null : LocalTime.parse(plannedTime),
+                    durationMin,
+                    portionPercent);
+        }
+    }
 
     public record ReasonView(String category, String text) {}
 
@@ -93,14 +121,24 @@ public class RecoveryController {
         return view(recovery.get(user.id(), proposalId));
     }
 
-    /** operationId decideRecoveryProposal (US-18): ACCEPT / REJECT; EDIT is blocked by Q12. */
+    /** operationId decideRecoveryProposal (US-18): ACCEPT / REJECT, or EDIT with one choice per change. */
     @PostMapping("/recovery-proposals/{proposalId}/decision")
     public DecisionResult decideRecoveryProposal(
             CurrentUser user, @PathVariable("proposalId") UUID proposalId, @Valid @RequestBody DecisionRequest r) {
-        if (r.selectedChangeIds() != null && !"EDIT".equals(r.decision())) {
-            throw ApiException.validation("selectedChangeIds", "must be absent for " + r.decision());
+        boolean edit = "EDIT".equals(r.decision());
+        if (edit && r.edits() == null) {
+            throw ApiException.validation("edits", "is required for EDIT: one APPLY or SKIP per change");
         }
-        Decision d = recovery.decide(user.id(), proposalId, r.decision(), r.baseVersion());
+        if (!edit && r.edits() != null) {
+            throw ApiException.validation("edits", "must be absent for " + r.decision());
+        }
+        Decision d = edit
+                ? recovery.edit(
+                        user.id(),
+                        proposalId,
+                        r.baseVersion(),
+                        r.edits().stream().map(ChangeEdit::toRequest).toList())
+                : recovery.decide(user.id(), proposalId, r.decision(), r.baseVersion());
         return new DecisionResult(d.proposalId(), d.decision(), d.decidedAt(), PlanResponse.of(d.plan()));
     }
 

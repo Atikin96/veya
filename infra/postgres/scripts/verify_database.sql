@@ -3,7 +3,7 @@
 --   docker exec veya-postgres sh -c 'PGPASSWORD="$VEYA_ADMIN_PASSWORD" psql -X -h localhost \
 --       -U veya_admin_user -d veya -f /veya/scripts/verify_database.sql'
 
-\echo '== 1. Flyway migrations (expect V1..V10, all successful)'
+\echo '== 1. Flyway migrations (expect V1..V11, all successful)'
 SELECT version, description, installed_by, success
 FROM veya.flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank;
 
@@ -21,7 +21,7 @@ SELECT t.obj,
        has_table_privilege('veya_readonly', t.obj, 'SELECT') AS ro_select,
        has_table_privilege('veya_admin', t.obj, 'DELETE')    AS admin_delete
 FROM (VALUES ('veya.app_user'), ('veya.food_entry'), ('veya.plan_version'), ('veya.plan_item'),
-             ('veya.recovery_decision'), ('veya.meal'), ('veya.v_app_user_masked'), ('veya.v_day_summary')) AS t (obj);
+             ('veya.recovery_decision'), ('veya.recovery_decision_edit'), ('veya.meal'), ('veya.v_app_user_masked'), ('veya.v_day_summary')) AS t (obj);
 
 \echo '== 4. Objects in schema veya'
 SELECT CASE c.relkind WHEN 'r' THEN 'table' WHEN 'v' THEN 'view' WHEN 'i' THEN 'index' END AS kind, count(*)

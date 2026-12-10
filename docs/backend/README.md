@@ -15,7 +15,7 @@ Deployment: [`DEPLOYMENT.md`](DEPLOYMENT.md). Automated tests: [`docs/testing/RE
 | Spring Data JPA / Hibernate ORM | 7.4 | ORM for the CRUD aggregates (accounts, consents, profile, constraints, diary, saved meals, workouts) |
 | Spring JDBC (`JdbcClient`) | 7 | Calls to the database routines and view/aggregate queries (see §4) |
 | PostgreSQL | 17 | Relational integrity, triggers, SECURITY DEFINER routines, trigram search; DB criterion |
-| Flyway | 11 | Versioned, reproducible schema (V1–V10, never edited after being applied) |
+| Flyway | 11 | Versioned, reproducible schema (V1–V11, never edited after being applied) |
 | Jakarta Bean Validation | 3.1 | Declarative request validation → `VALIDATION_FAILED` field errors |
 | Jackson | 3 | JSON (camelCase), strict request parsing |
 | Micrometer / Actuator | Boot 4.1 | Health, liveness/readiness probes, metrics |
@@ -164,7 +164,7 @@ exactly one wins).
 
 | Item | Status |
 |---|---|
-| **Q12 — EDIT decision** | **Not implemented** (400 `INVALID_EDIT`). The BA (US-18 “accept, edit or reject”; Fig. B.10 shows an *Edit* action per proposed item) implies editing the proposed values of individual items. The database supports only applying a *subset* of changes (`selectedChangeIds`) — that is **not** per-item editing. Proposed implementation: `EDIT` with `edits: [{changeId, mealId? / exerciseId? + durationMin?}]`, each edited value re-validated by `HardConstraints` (400 `INVALID_EDIT` otherwise), then stored as an edited change set and applied by `apply_recovery_decision` as `RECOVERY_EDITED`. Needs a new migration (edited values) and team approval. |
+| **Q12 — EDIT decision** | **Implemented (agreed 2026-12-09, option b).** `EDIT` with `edits: [{changeId, action: APPLY/SKIP, mealId?, portionPercent?, exerciseId?, durationMin?, plannedTime?}]` - one choice per change. `RecoveryEdits` validates each edited value (same-slot meal, portion 25–200 %, `HardConstraints`: exclusions, time, equipment) → 400 `INVALID_EDIT` with field errors; `apply_recovery_edit` (V11) re-checks ownership/version under the plan row lock and stores the decision, the choices (`recovery_decision_edit`) and the `RECOVERY_EDITED` version in one transaction. |
 | AQ-4 consent withdrawal effects | withdrawal is recorded; no processing restriction after withdrawing the health-data consent (open) |
 | AQ-5 token lifetime / refresh | 60 min, no refresh (proposed) |
 | AQ-7 food provider | Open Food Facts adapter implemented and tested against a stub, **disabled by default**; not verified against the live service in CI |

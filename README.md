@@ -57,7 +57,7 @@ Database design: [`docs/database/`](docs/database/README.md).
 | Design document (3NF, integrity, transactions, indexes, roles, masking, versioning, assessment map) | [`docs/database/README.md`](docs/database/README.md) |
 | Data dictionary (every table, column, type, key, constraint, data-quality expectations) | [`docs/database/data-dictionary.md`](docs/database/data-dictionary.md) |
 | Logical schema (colour-coded blocks) and ER diagrams | [`docs/database/er-diagram.md`](docs/database/er-diagram.md) |
-| DDL — Flyway migrations V1–V10 | [`backend/src/main/resources/db/migration/`](backend/src/main/resources/db/migration) |
+| DDL — Flyway migrations V1–V11 | [`backend/src/main/resources/db/migration/`](backend/src/main/resources/db/migration) |
 | Roles and database-level access | [`infra/postgres/initdb/01-create-roles.sh`](infra/postgres/initdb/01-create-roles.sh), [`V9__roles_and_privileges.sql`](backend/src/main/resources/db/migration/V9__roles_and_privileges.sql) |
 | Reference data / test data | [`V10__reference_data.sql`](backend/src/main/resources/db/migration/V10__reference_data.sql) / [`infra/postgres/seed/demo_data.sql`](infra/postgres/seed/demo_data.sql) |
 | Verification report script | [`infra/postgres/scripts/verify_database.sql`](infra/postgres/scripts/verify_database.sql) |
@@ -106,7 +106,7 @@ curl http://localhost:8080/actuator/health
 
 ## Database
 
-PostgreSQL 17, schema `veya`, versioned with Flyway (`backend/src/main/resources/db/migration`, V1–V10).
+PostgreSQL 17, schema `veya`, versioned with Flyway (`backend/src/main/resources/db/migration`, V1–V11).
 Design, normalization, transactions, indexes, permissions and masking:
 [`docs/database/README.md`](docs/database/README.md); diagram: [`er-diagram.md`](docs/database/er-diagram.md);
 every table and column: [`data-dictionary.md`](docs/database/data-dictionary.md).
@@ -136,7 +136,7 @@ docker compose -f infra/docker-compose.yml down -v      # removes an old local v
 docker compose -f infra/docker-compose.yml up -d
 docker compose -f infra/docker-compose.yml ps           # wait for "healthy"
 
-# 3. Migrations: start the API (Flyway applies V1-V10 as veya_owner; the API connects as veya_app_user)
+# 3. Migrations: start the API (Flyway applies V1-V11 as veya_owner; the API connects as veya_app_user)
 cd backend && ./mvnw spring-boot:run                    # log: Successfully applied 10 migrations ...
 #    second terminal:  curl http://localhost:8080/actuator/health   ->  {"status":"UP"}
 #    stop the API with Ctrl+C when done; the schema stays in the database

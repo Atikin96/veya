@@ -1,12 +1,12 @@
 # VEYA REST API — endpoint catalogue (MVP contract draft)
 
 > **Generated from [`openapi.yaml`](openapi.yaml) by `tools/build_docs.py` — do not edit by hand.**
-> Status 2026-11-22: **IMPLEMENTED** operations are served by the running backend and verified over real HTTP by
+> Status 2026-12-09: **IMPLEMENTED** operations are served by the running backend and verified over real HTTP by
 > the API integration tests (`backend/src/test/java/com/veya/api`, responses validated against this contract).
 > **PARTIAL** operations work with the limitation stated in their notes. **PLANNED** operations are documented only;
 > no controller exists yet, so those requests cannot succeed against the running backend.
 
-Operations: **45** — IMPLEMENTED 44, PLANNED 0, PARTIAL 1, BLOCKED 0 (fully blocked operations). One operation variant is blocked: **EDIT** of a recovery proposal (Q12). One function without endpoint is blocked: adding items to an existing plan (AQ-3).
+Operations: **45** — IMPLEMENTED 45, PLANNED 0, PARTIAL 0, BLOCKED 0 (fully blocked operations). One function without endpoint is blocked: adding items to an existing plan (AQ-3).
 
 Sources: BA `docs/BA_Malafei_Mikita.docx` (Table 2.8 API contract, Appendix A stories, UC-01/UC-02, Fig. B.4/B.5/B.10,
 NFR-01..18, LEG-1..9), agreed decisions [`docs/ba-open-questions.md`](../ba-open-questions.md), database
@@ -77,7 +77,7 @@ comes from the BA or is **PROPOSED** (needs agreement, see [Open questions](#ope
 | 41 | activity | [`POST /api/v1/activity-entries`](#post-apiv1activity-entries) | `createActivityEntry` | US-13, US-15 | JWT | IMPLEMENTED | PROPOSED |
 | 42 | recovery | [`POST /api/v1/plans/{planId}/recovery-proposals`](#post-apiv1plansplanidrecovery-proposals) | `createRecoveryProposal` | US-16, US-17, US-19 | JWT | IMPLEMENTED | BA |
 | 43 | recovery | [`GET /api/v1/recovery-proposals/{proposalId}`](#get-apiv1recovery-proposalsproposalid) | `getRecoveryProposal` | US-16, US-17, US-18 | JWT | IMPLEMENTED | PROPOSED |
-| 44 | recovery | [`POST /api/v1/recovery-proposals/{proposalId}/decision`](#post-apiv1recovery-proposalsproposaliddecision) | `decideRecoveryProposal` | US-18 | JWT | PARTIAL (EDIT BLOCKED) | BA |
+| 44 | recovery | [`POST /api/v1/recovery-proposals/{proposalId}/decision`](#post-apiv1recovery-proposalsproposaliddecision) | `decideRecoveryProposal` | US-18 | JWT | IMPLEMENTED | BA |
 | 45 | history | [`GET /api/v1/days/{date}/summary`](#get-apiv1daysdatesummary) | `getDaySummary` | US-20, US-07 | JWT | IMPLEMENTED | BA |
 
 ## Traceability - 27 Must user stories
@@ -136,7 +136,7 @@ backend implementation.
 
 | ID | Topic | Impact / proposal |
 |---|---|---|
-| AQ-1 (= BA Q12) | Meaning of EDIT in US-18 | **Blocks** the EDIT variant of `POST /api/v1/recovery-proposals/{proposalId}/decision`. The database supports applying a subset of changes (`selectedChangeIds`); BA Fig. B.10 shows an Edit action per proposed item (value editing). ACCEPT and REJECT are not affected. |
+| AQ-1 (= BA Q12) | Meaning of EDIT in US-18 | **Agreed 2026-12-09 (option b).** EDIT carries one APPLY/SKIP choice per proposed change; an applied meal may use another meal of the same slot, a portion (25-200 %) and a time, an applied workout another exercise, duration and time (BA Fig. B.10). Edited values are re-checked against the hard constraints (400 `INVALID_EDIT`). |
 | AQ-2 | 403 or 404 for another user's resource | US-30/NFR-08 require 401/403. Contract: 403 `ACCESS_DENIED` for an existing resource of another user, 404 for a non-existing id. The database routines report "not found or not owned" as `VY404`, so the API must check ownership before calling them. Needs backend confirmation. |
 | AQ-3 | Adding/removing items of an existing plan | **Blocked functionality (no endpoint).** The BA defines only initial planning (US-09/US-12), replacements (US-10/US-14) and recovery. Adding a workout to an already saved plan is not specified and the database has no version reason for it. Until decided, all items are sent when the plan is saved. |
 | AQ-4 | Consents at registration | Which consent documents are mandatory at registration (PROPOSED: both current versions) and what happens after the health-data consent is withdrawn (LEG-2). |
@@ -4994,19 +4994,18 @@ Response 404
 
 ### `POST /api/v1/recovery-proposals/{proposalId}/decision`
 
-**ACCEPT or REJECT a proposal (EDIT is BLOCKED by Q12)** — operationId `decideRecoveryProposal`
+**ACCEPT, EDIT or REJECT a proposal** — operationId `decideRecoveryProposal`
 
 | | |
 |---|---|
-| Status | **PARTIAL** — EDIT variant BLOCKED (Q12) |
+| Status | **IMPLEMENTED** |
 | Module | `recovery` |
 | BA stories | US-18 |
 | Acceptance criteria | US-18: given a proposal with baseVersion, when a decision is confirmed, then the server checks ownership and version and transactionally applies ACCEPT/EDIT; REJECT leaves active plan unchanged; stale version returns 409. |
 | Contract source | BA Table 2.8 (200 active plan/version; 409 stale version; 400 invalid edit) |
 | Authentication | JWT bearer token |
 | Authorization / ownership | Authenticated user; another user's proposal -> 403. |
-| Pagination / idempotency / notes | PARTIAL - ACCEPT and REJECT are implemented; EDIT returns 400 INVALID_EDIT until Q12 is decided. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested). |
-| Open questions | Q12 meaning of EDIT (BLOCKED) |
+| Pagination / idempotency / notes | ACCEPT, EDIT and REJECT are implemented. `edits` is required for EDIT and must be absent for ACCEPT and REJECT. A proposal is decided once: a repeated decision returns 409 PROPOSAL_ALREADY_DECIDED. Concurrent decisions are serialized; exactly one wins (tested). |
 
 Explicit user decision (US-18). The server checks ownership and that `baseVersion` equals both the proposal's
 base version and the active plan version, then:
@@ -5014,9 +5013,15 @@ base version and the active plan version, then:
 * **ACCEPT** - saves the decision **and** the new plan version in one transaction (NFR-09); open deviations are
   resolved and `recoveryRequired` becomes false;
 * **REJECT** - records the decision; the active plan stays unchanged and `recoveryRequired` stays true;
-* **EDIT** - **BLOCKED (Q12 OPEN)**. The database can currently apply a selected subset of the proposal's changes
-  (`selectedChangeIds`), but the BA mockup (Fig. B.10) also shows editing the values of individual proposed
-  items. The EDIT request schema is therefore not final and must not be implemented by the client yet.
+* **EDIT** (Q12 agreed, option (b); BA Fig. B.10) - `edits` holds exactly one choice for **every** change of the
+  proposal: `SKIP` keeps the original item (an ADD is not added), `APPLY` applies the change, optionally with
+  edited values. A meal change may use another catalogue meal **of the same slot** (`mealId`), a portion
+  (`portionPercent`, 25-200 % of the catalogue serving) and a time; a workout change another exercise
+  (`exerciseId`), duration and time. A REMOVE change and a SKIP take no values. Planned nutrition is always the
+  catalogue value scaled by the portion (never sent by the client). Edited values must pass the same hard
+  constraints as every planning feature (exclusions, available time, equipment - US-16), otherwise
+  400 `INVALID_EDIT` with field errors (`edits[i].field`). At least one change must be applied (skipping all is
+  a REJECT). Decision, choices and the new plan version (`RECOVERY_EDITED`) are saved in one transaction (NFR-09).
 
 Stale `baseVersion` -> 409 and nothing changes (NFR-10). Invalid decision or edit -> 400.
 
@@ -5030,9 +5035,9 @@ Stale `baseVersion` -> 409 and nothing changes (NFR-10). Invalid decision or edi
 
 | Field | Type | Required | Constraints | Description |
 |---|---|---|---|---|
-| `decision` | string enum | yes | one of `ACCEPT`, `EDIT`, `REJECT` | EDIT is BLOCKED until Q12 is decided. |
+| `decision` | string enum | yes | one of `ACCEPT`, `EDIT`, `REJECT` |  |
 | `baseVersion` | integer | yes | >= `1` |  |
-| `selectedChangeIds` | array of string (uuid) | no | min items `1`; unique | PROVISIONAL, EDIT only (Q12 OPEN): changes of this proposal to apply. Must be absent for ACCEPT and REJECT. Editing values of proposed items is not specified yet. |
+| `edits` | array of `ChangeEdit` | no | min items `1`; max items `100` | EDIT only (required), absent for ACCEPT and REJECT: exactly one choice per change of the proposal (Q12 option b). |
 
 Request example: Accept the whole proposal
 
@@ -5070,15 +5075,34 @@ Request example: Unknown decision (400)
 }
 ```
 
-Request example: EDIT - provisional shape, BLOCKED by Q12
+Request example: EDIT - smaller dinner at 19:00, the added workout skipped (Fig. B.10)
 
 ```json
 {
   "decision": "EDIT",
   "baseVersion": 1,
-  "selectedChangeIds": [
-    "f1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8"
+  "edits": [
+    {
+      "changeId": "f1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8",
+      "action": "APPLY",
+      "mealId": 9,
+      "portionPercent": 75,
+      "plannedTime": "19:00"
+    },
+    {
+      "changeId": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "action": "SKIP"
+    }
   ]
+}
+```
+
+Request example: EDIT without the per-change choices (400)
+
+```json
+{
+  "decision": "EDIT",
+  "baseVersion": 1
 }
 ```
 
@@ -5086,7 +5110,7 @@ Request example: EDIT - provisional shape, BLOCKED by Q12
 
 | Status | Meaning | Body |
 |---|---|---|
-| 200 | Decision recorded; the active plan (new version for ACCEPT, unchanged for REJECT). | `DecisionResult` (`application/json`) |
+| 200 | Decision recorded; the active plan (new version for ACCEPT and EDIT, unchanged for REJECT). | `DecisionResult` (`application/json`) |
 | 400 | Invalid decision or invalid edit. | `Problem` (`application/problem+json`) |
 | 401 | Missing, invalid or expired token, or the account no longer exists. | `Problem` (`application/problem+json`) |
 | 403 | The resource belongs to another user (US-30, NFR-08). No data of that user is disclosed. OPEN (AQ-2): 403 for another user's existing resource vs 404 - the database routines report "not found or not owned" as VY404, so the API must check ownership first; to be confirmed. | `Problem` (`application/problem+json`) |
@@ -5289,6 +5313,25 @@ Response 400 - invalidDecision
 }
 ```
 
+Response 400 - editWithoutChoices
+
+```json
+{
+  "type": "https://veya.example/problems/validation-failed",
+  "title": "Request is not valid",
+  "status": 400,
+  "code": "VALIDATION_FAILED",
+  "detail": "One or more fields are invalid.",
+  "instance": "/api/v1/recovery-proposals/c0000000-0000-4000-8000-000000000001/decision",
+  "errors": [
+    {
+      "field": "edits",
+      "message": "edits is required for EDIT"
+    }
+  ]
+}
+```
+
 Response 400 - invalidEdit
 
 ```json
@@ -5297,8 +5340,14 @@ Response 400 - invalidEdit
   "title": "Invalid edit",
   "status": 400,
   "code": "INVALID_EDIT",
-  "detail": "Select one or more distinct changes of this proposal.",
-  "instance": "/api/v1/recovery-proposals/c0000000-0000-4000-8000-000000000001/decision"
+  "detail": "The edited proposal cannot be applied: 'Oatmeal with banana' is not a dinner meal.",
+  "instance": "/api/v1/recovery-proposals/c0000000-0000-4000-8000-000000000001/decision",
+  "errors": [
+    {
+      "field": "edits[0].mealId",
+      "message": "'Oatmeal with banana' is not a dinner meal"
+    }
+  ]
 }
 ```
 
