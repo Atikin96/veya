@@ -26,6 +26,7 @@ Status values: `OPEN` · `AGREED` · `BA UPDATED` (fixed in the BA, entry kept f
 | Q11 | PostgreSQL 17 (project) vs reference [23] (PostgreSQL 18 docs) | Keep PostgreSQL 17 | AGREED |
 | Q12 | Meaning of EDIT in US-18 | (b): per change APPLY/SKIP; applied items may be edited (same-slot meal, portion 25–200 %, exercise, duration, time), re-validated against hard constraints | AGREED |
 | Q13 | How adulthood is confirmed at registration (Q8 mechanism) | Explicit "I am at least 18" confirmation stored as `adult_confirmed_at`; no birth date | AGREED |
+| Q14 | A meal marked eaten without any diary entry: deviation from 0 kcal or "eaten as planned"? | — | OPEN |
 
 ---
 
@@ -191,6 +192,22 @@ Status values: `OPEN` · `AGREED` · `BA UPDATED` (fixed in the BA, entry kept f
 - **Decision:** **AGREED — (a).** Registration requires an explicit confirmation that the user is at least 18;
   it is stored as `app_user.adult_confirmed_at timestamptz NOT NULL` (registration without it is rejected by the
   database). No date of birth is stored (LEG-1). **Date:** 2026-11-14
+
+---
+
+## Q14. A planned meal confirmed as eaten without a diary entry
+
+- **Gap:** US-15 makes "a confirmed meal differs from its planned value by >= 200 kcal" a significant deviation, but
+  the BA does not say what the actual value of a confirmed meal is when the user logged no food for it. Found by the
+  P2 E2E tests (2026-12-10).
+- **Current behaviour (V7 `evaluate_meal_deviation`):** actual = sum of the linked diary entries, **0 kcal when there
+  are none**. "Confirm eaten" on a planned 426 kcal breakfast without a diary entry therefore records a -426 kcal
+  deviation and asks for recovery, although the user most likely ate the meal as planned.
+- **Options:** (a) keep: confirmation without logged food means 0 kcal; the client should ask for the food first;
+  (b) no linked entries = eaten as planned (actual = planned, no deviation); (c) the client creates a diary entry with
+  the planned values when the user confirms a meal without one (US-07 / NFR-07 "recent meal in <= 3 actions").
+- **Decision:** **OPEN** — to be agreed with the BA authors. Nothing is changed until then; the E2E tests log the food
+  before confirming the meal and do not depend on either interpretation.
 
 ---
 
