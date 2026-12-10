@@ -25,13 +25,14 @@ flowchart LR
     subgraph S4["Stage 4 · Artifact"]
         D["docker-image<br/>multi-stage build · inspect · Trivy<br/>➜ docker-image, image-scan-report"]
     end
-    subgraph S5["Stage 5 · Deployment (staging)"]
+    subgraph S5["Stage 5 · Deployment (staging) and browser E2E (parallel)"]
         E["staging-deploy<br/>deploy.sh → Compose: PostgreSQL + API + Caddy HTTPS<br/>checks · smoke test · rollback drill"]
+        E2["e2e<br/>Compose: PostgreSQL + API · vite preview<br/>Playwright (Chromium) · NFR-01/02 benchmark<br/>➜ e2e-reports"]
     end
     subgraph S6["Stage 6 · Release (main only)"]
         F["release-image<br/>➜ ghcr.io/atikin96/veya-api:sha-&lt;commit&gt;, :main"]
     end
-    A1 & A2 & A3 & A4 --> B --> C1 & C2 --> D --> E --> F
+    A1 & A2 & A3 & A4 --> B --> C1 & C2 --> D --> E & E2 --> F
     F -. "manual: Deploy to production" .-> P["deploy.yml<br/>gate → AWS EC2 → public verification"]
 ```
 
@@ -86,7 +87,7 @@ collection.
 **`frontend` — “1 · Frontend: generated API types, lint, typecheck, unit tests, build”** (added in P1): `npm ci` from
 the lockfile, regenerates `src/types/api` from `docs/api/openapi.yaml` and fails if it differs from the committed
 types, then ESLint, `tsc -b`, the Vitest unit tests (API mocked) and the production `vite build`. The browser E2E
-tests (`npm run test:e2e`, Playwright) need the running API and are run locally (see `frontend/README.md`).
+tests (Playwright) need the running API and run in stage 5 (`e2e`).
 
 Additionally, [`codeql.yml`](../../.github/workflows/codeql.yml) runs **GitHub CodeQL** (`security-extended` queries
 for Java) on pushes to `main`, on PRs and weekly; results appear under *Security → Code scanning*.
@@ -145,9 +146,30 @@ contains a test and coverage table; the job fails if fewer than 250 tests ran (g
    that the previous image runs again and is healthy, and that the account can still log in (data preserved).
 7. Logs on failure; `down -v` removes the ephemeral environment (runner only — never used on production).
 
+**`e2e` — “5 · E2E: Playwright browser suite + NFR-01/NFR-02 benchmark”** (added in P2, parallel to staging):
+
+1. Loads the same image from stage 4; `infra/generate-env.sh` creates random secrets for this run only.
+2. `docker compose -f infra/docker-compose.yml --profile app up -d --no-build` with `VEYA_API_IMAGE=veya-api:candidate`:
+   an isolated PostgreSQL 17 and the API, both bound to `127.0.0.1` on the runner (Flyway V1–V11 run on start-up).
+   `VEYA_CORS_ALLOWED_ORIGINS=http://localhost:4173` allows only the local preview server.
+3. `npm ci`, `npx playwright install --with-deps chromium`, production build with `VITE_API_URL=http://localhost:8080`.
+4. Waits for `/actuator/health/readiness` = `UP`, then runs the whole Playwright suite against the production build
+   served by `vite preview` (`E2E_PREVIEW=1`): scenarios A–H (auth, profile/constraints, planning, diary/activity,
+   recovery ACCEPT/REJECT/EDIT/409/422, dashboard, account export/deletion, authorization between users) plus axe
+   accessibility and 360/768/1280 layout checks. Every test registers its own random account; **no retries**
+   (`retries: 0`), `forbidOnly` — any failure fails the job and blocks the release.
+5. Loads [`infra/perf/benchmark_catalogue.sql`](../../infra/perf/benchmark_catalogue.sql) into this disposable
+   database (108 meals, 108 exercises, so recovery runs with the full bounded set of 100 + 100 candidates) and runs
+   [`infra/perf/api_benchmark.py`](../../infra/perf/api_benchmark.py): 200 sequential recovery proposals for the UC-01
+   day and 200 rounds of CRUD/summary requests on the loopback interface. The job fails when the recovery p95 exceeds
+   2 s (NFR-02), a CRUD/summary p95 exceeds 500 ms (NFR-01), or proposals for identical input differ. The table is
+   written to the job summary.
+6. Uploads `e2e-reports` (always): Playwright HTML report, JUnit XML, and for failed tests the trace, screenshot and
+   video; plus `perf-results.json`. Container logs on failure; `down -v` always removes the environment.
+
 ### Stage 6 — Release (main only)
 
-**`release-image` — “6 · Release: push versioned image to GHCR”**: only for `push` to `main`, after stage 5. Pushes
+**`release-image` — “6 · Release: push versioned image to GHCR”**: only for `push` to `main`, after both stage-5 jobs. Pushes
 the verified image as `ghcr.io/atikin96/veya-api:sha-<commit>` (immutable, used by deployments) and `:main`. This is
 the only job with `packages: write`.
 
@@ -162,6 +184,7 @@ the only job with `packages: write`.
 | `jacoco-coverage-report` | integration-tests | JaCoCo HTML (`index.html`), `jacoco.xml`, `jacoco.csv` | 30 days |
 | `docker-image` | docker-image | `veya-api-image.tar.gz` (`docker load` ready) | 7 days |
 | `image-scan-report` | docker-image | `trivy-image-full.txt` (all known CVEs, all severities), `trivy-image-gate.txt` (gate result) | 30 days |
+| `e2e-reports` | e2e | `playwright-report/` (HTML), `test-results/junit.xml`, traces/screenshots/videos of failed tests, `perf-results.json` | 30 days |
 | Container image | release-image | `ghcr.io/atikin96/veya-api:sha-<commit>`, `:main` | GHCR (permanent) |
 
 Download: open a run → section **Artifacts** at the bottom of the summary page (GitHub sign-in required), or

@@ -3,8 +3,9 @@
 #   1 Code checks ─┐
 #   1 Security    ─┼─> 2 Build ─> 3 Unit tests ──────────────┐
 #   1 API contract ┤
-#   1 Frontend    ─┘           └> 3 Integration + coverage ──┴─> 4 Docker image ─> 5 Staging deployment ─> 6 Release
-#                                                                                   (ephemeral, on the runner)  (main only)
+#   1 Frontend    ─┘           └> 3 Integration + coverage ──┴─> 4 Docker image ─┬> 5 Staging deployment ─┬> 6 Release
+#                                                                                 └> 5 E2E + benchmark ─────┘  (main only)
+#                                                                                   (both ephemeral, on the runner)
 #
 # Every job must pass for the next stage to start; a failure stops the pipeline and blocks merging/deployment.
 # Production deployment is a separate, manual workflow (deploy.yml) that only accepts revisions released here.
@@ -414,10 +415,82 @@ jobs:
         if: always()
         run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.public.yml --profile app down -v
 
+  # ─── Stage 5: browser end-to-end tests and performance benchmark ─────────────────────────────────────────────────
+  # The release candidate image with an isolated PostgreSQL 17 (Compose, random secrets, loopback only) and the
+  # production build of the React client (vite preview). Never points at a public environment.
+  e2e:
+    name: "5 · E2E: Playwright browser suite + NFR-01/NFR-02 benchmark"
+    needs: docker-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VEYA_API_IMAGE: veya-api:candidate
+      VEYA_CORS_ALLOWED_ORIGINS: http://localhost:4173
+      VEYA_API_URL: http://localhost:8080
+      COMPOSE: docker compose -f infra/docker-compose.yml --profile app
+    steps:
+      - uses: actions/checkout@v5
+      - name: Load the image built in stage 4
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+      - run: gunzip -c veya-api-image.tar.gz | docker load
+      - name: Environment with random secrets (never stored)
+        run: sh infra/generate-env.sh
+      - name: Start PostgreSQL 17 and the API (migrations V1-V11 run on start-up)
+        run: $COMPOSE up -d --no-build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies (lockfile only) and the Chromium browser
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Production build of the client against the local API
+        working-directory: frontend
+        run: VITE_API_URL="$VEYA_API_URL" npm run build
+      - name: Wait for the API to be ready
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -fs "$VEYA_API_URL/actuator/health/readiness" | grep -q '"UP"'; then echo "API ready"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::the API did not become ready"; exit 1
+      - name: Playwright E2E suite (scenarios A-H, no retries)
+        working-directory: frontend
+        run: E2E_PREVIEW=1 npx playwright test
+      - name: Benchmark dataset (catalogue > 100 meals and > 100 exercises; disposable database only)
+        run: >
+          docker exec -i veya-postgres sh -c
+          'PGPASSWORD="$VEYA_ADMIN_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -h localhost -U veya_admin_user -d veya'
+          < infra/perf/benchmark_catalogue.sql
+      - name: API benchmark (NFR-02 recovery p95 <= 2 s, NFR-01 CRUD/summary p95 <= 500 ms)
+        run: python3 infra/perf/api_benchmark.py --api http://127.0.0.1:8080 --iterations 200 --json perf-results.json
+      - name: Upload Playwright report, traces, screenshots, videos and JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+            perf-results.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Container logs (on failure)
+        if: failure()
+        run: $COMPOSE logs --tail 200
+      - name: Remove the ephemeral environment
+        if: always()
+        run: $COMPOSE down -v
+
   # ─── Stage 6: release (main only) ─────────────────────────────────────────────────────────────────────────────────
   release-image:
     name: "6 · Release: push versioned image to GHCR"
-    needs: [docker-image, staging-deploy]
+    needs: [docker-image, staging-deploy, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
