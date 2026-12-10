@@ -1,36 +1,136 @@
-
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Dashboard from "./Dashboard";
 import { useAuth } from "../../auth/AuthContext";
+import { planApi } from "../../api/plan.api";
+import { ApiError } from "../../api/errors";
+import type { DaySummary } from "../../api/types";
 import { authState } from "../../test/auth-mock";
+import { PLAN_ID, plan } from "../../test/fixtures";
+import { todayIso } from "../../utils/date";
 
 vi.mock("../../auth/AuthContext", () => ({ useAuth: vi.fn() }));
+vi.mock("../../api/plan.api", () => ({ planApi: { getDaySummary: vi.fn() } }));
 
-describe("Dashboard component", () => {
+const DAY = "2026-12-09";
+
+function summary(overrides: Partial<DaySummary> = {}): DaySummary {
+  return {
+    date: DAY,
+    plan: plan({ activeVersion: 2, changeReason: "RECOVERY_EDITED" }),
+    nutrition: {
+      plannedKcal: 1850,
+      consumedKcal: 1240,
+      consumedProteinG: 70,
+      consumedFatG: 40,
+      consumedCarbsG: 150,
+      targetKcal: 2000,
+      remainingKcal: 760,
+    },
+    activity: { plannedWorkoutMin: 30, completedWorkoutMin: 15 },
+    openItems: 2,
+    ...overrides,
+  };
+}
+
+function renderAt(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("Dashboard (US-20)", () => {
   beforeEach(() => {
-    localStorage.clear();
     vi.mocked(useAuth).mockReturnValue(authState());
   });
 
-  it("renders the welcome screen for a new account", () => {
-    render(
-      <MemoryRouter>
-        <Dashboard />
-      </MemoryRouter>,
+  it("shows planned and actual nutrition, remaining totals, activity and the active plan version", async () => {
+    vi.mocked(planApi.getDaySummary).mockResolvedValue(summary());
+    renderAt(`/?date=${DAY}`);
+
+    expect(await screen.findByText("1,240")).toBeInTheDocument();
+    expect(planApi.getDaySummary).toHaveBeenCalledWith(DAY);
+    expect(screen.getByText("760")).toBeInTheDocument();
+    expect(screen.getByText("of 2,000 kcal goal")).toBeInTheDocument();
+    expect(screen.getByText("1,850 kcal")).toBeInTheDocument();
+    expect(screen.getByText("15 of 30 planned minutes done")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Plan version 2" })).toBeInTheDocument();
+    expect(screen.getByText(/recovery proposal accepted with your edits/)).toBeInTheDocument();
+    expect(screen.getAllByText("Pork with potatoes").length).toBeGreaterThan(0);
+    expect(screen.getByText("Brisk walking")).toBeInTheDocument();
+    expect(screen.getByText("2 items still open")).toBeInTheDocument();
+  });
+
+  it("links to the recovery review only when the server requires recovery", async () => {
+    vi.mocked(planApi.getDaySummary).mockResolvedValue(
+      summary({ plan: plan({ recoveryRequired: true }) }),
     );
+    renderAt(`/?date=${DAY}`);
 
-    expect(
-      screen.getByRole("heading", { name: /welcome to veya/i }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /review the rest of the day/i })).toHaveAttribute(
+      "href",
+      `/recovery/${PLAN_ID}`,
+    );
+  });
 
-    expect(
-      screen.getByRole("heading", { name: "Make your first day count." }),
-    ).toBeInTheDocument();
+  it("selecting another day of the week loads that day's summary", async () => {
+    const user = userEvent.setup();
+    vi.mocked(planApi.getDaySummary).mockResolvedValue(summary());
+    renderAt(`/?date=${DAY}`);
 
-    expect(
-      screen.getByRole("link", { name: /add first meal/i }),
-    ).toHaveAttribute("href", "/nutrition");
+    await screen.findByText("1,240");
+    await user.click(screen.getByRole("button", { name: "Thu 10" }));
+
+    await waitFor(() => expect(planApi.getDaySummary).toHaveBeenLastCalledWith("2026-12-10"));
+  });
+
+  it("offers to create a plan for a day without one and asks for a goal when none is set", async () => {
+    vi.mocked(planApi.getDaySummary).mockResolvedValue(
+      summary({
+        plan: null,
+        nutrition: { ...summary().nutrition, plannedKcal: 0, targetKcal: null, remainingKcal: null },
+        activity: { plannedWorkoutMin: 0, completedWorkoutMin: 0 },
+        openItems: 0,
+      }),
+    );
+    renderAt(`/?date=${DAY}`);
+
+    expect(await screen.findByRole("link", { name: "Create a plan" })).toHaveAttribute(
+      "href",
+      `/plan/create?date=${DAY}`,
+    );
+    expect(screen.getByRole("link", { name: /set your energy goal/i })).toBeInTheDocument();
+  });
+
+  it("renders the welcome screen for an empty today", async () => {
+    vi.mocked(planApi.getDaySummary).mockResolvedValue(
+      summary({
+        date: todayIso(),
+        plan: null,
+        nutrition: { ...summary().nutrition, plannedKcal: 0, consumedKcal: 0 },
+        activity: { plannedWorkoutMin: 0, completedWorkoutMin: 0 },
+        openItems: 0,
+      }),
+    );
+    renderAt("/");
+
+    expect(await screen.findByRole("heading", { name: /welcome to veya/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /add first meal/i })).toHaveAttribute("href", "/nutrition");
+  });
+
+  it("shows the server error", async () => {
+    vi.mocked(planApi.getDaySummary).mockRejectedValue(
+      new ApiError(0, "NETWORK_ERROR", "The VEYA server cannot be reached."),
+    );
+    renderAt(`/?date=${DAY}`);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The VEYA server cannot be reached.");
   });
 });
+

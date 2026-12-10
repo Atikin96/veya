@@ -1,431 +1,247 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import "./History.css";
-import { Download, CalendarDays, Scale } from "lucide-react";
-import { readMockDatabase } from "../../api/mock/mock-storage";
-import type { components } from "../../types/api/veya-api";
+import { planApi } from "../../api/plan.api";
+import { nutritionApi } from "../../api/nutrition.api";
+import { workoutsApi } from "../../api/workouts.api";
+import { toApiError } from "../../api/errors";
+import { SLOT_LABELS, type ActivityEntry, type DaySummary, type FoodEntry } from "../../api/types";
+import { addDays, formatLongDate, shortTime, todayIso } from "../../utils/date";
+import { CHANGE_REASONS, STATUS_LABELS, byTime } from "../../utils/plan-labels";
 
-type FoodEntry = components["schemas"]["FoodEntry"];
-type ActivityEntry = components["schemas"]["ActivityEntry"];
-type RecoveryProposal = components["schemas"]["RecoveryProposal"];
+const ACTIVITY_LABELS: Record<ActivityEntry["status"], string> = {
+  COMPLETED: "Completed",
+  SKIPPED: "Skipped",
+  CHANGED: "Changed",
+};
 
-type HistoryTab = "overview" | "nutrition" | "activity" | "changes";
-
-function getToday(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+interface DayRecords {
+  summary: DaySummary;
+  foods: FoodEntry[];
+  activities: ActivityEntry[];
 }
 
-function formatDate(date: string): string {
-  return new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    weekday: "long",
-  });
+function kcal(value: number): string {
+  return Math.round(value).toLocaleString("en-US");
 }
 
-function formatTime(date: string): string {
-  return new Date(date).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+function loggedAt(instant: string): string {
+  return new Date(instant).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-function getMealLabel(slot: FoodEntry["mealSlot"]): string {
-  const labels: Record<FoodEntry["mealSlot"], string> = {
-    BREAKFAST: "Breakfast",
-    LUNCH: "Lunch",
-    SNACK: "Snack",
-    DINNER: "Dinner",
-  };
-
-  return labels[slot] ?? slot;
-}
-
-function getActivityLabel(status: ActivityEntry["status"]): string {
-  const labels: Record<ActivityEntry["status"], string> = {
-    COMPLETED: "Completed",
-    SKIPPED: "Skipped",
-    CHANGED: "Modified",
-  };
-
-  return labels[status];
-}
-
-function getProposalLabel(status: RecoveryProposal["status"]): string {
-  const labels: Record<RecoveryProposal["status"], string> = {
-    PENDING: "Awaiting a decision",
-    STALE: "Outdated",
-    ACCEPTED: "Accepted",
-    EDITED: "Edited",
-    REJECTED: "Declined",
-  };
-
-  return labels[status];
-}
-
-function getProposalClass(status: RecoveryProposal["status"]): string {
-  if (status === "PENDING") return "warning";
-  if (status === "ACCEPTED" || status === "EDITED") return "success";
-  return "gray";
-}
-
+/**
+ * Review of one selected day (US-20): the active plan version with item statuses next to what was actually logged
+ * (diary US-06, activity records US-13). Confirmed records stay distinct from planned items. Browsing past plan
+ * versions and recovery decisions across dates is US-21 (Should, post-MVP) and is not offered here.
+ */
 function History() {
-  const [tab, setTab] = useState<HistoryTab>("overview");
+  const [params, setParams] = useSearchParams();
+  const date = params.get("date") ?? todayIso();
+  return <DayReview key={date} date={date} onDate={(d) => setParams({ date: d })} />;
+}
 
-  const [database] = useState(() => readMockDatabase());
+function DayReview({ date, onDate }: { date: string; onDate: (date: string) => void }) {
+  const [records, setRecords] = useState<DayRecords | null>(null);
+  const [error, setError] = useState("");
 
-  const foodEntries = database.foodEntries;
-  const activityEntries = database.activityEntries;
-  const proposals = database.proposals;
+  useEffect(() => {
+    let active = true;
+    Promise.all([planApi.getDaySummary(date), nutritionApi.getFoodEntries(date), workoutsApi.getActivityEntries(date)])
+      .then(([summary, foods, activities]) => active && setRecords({ summary, foods, activities }))
+      .catch((e: unknown) => active && setError(toApiError(e).message));
+    return () => {
+      active = false;
+    };
+  }, [date]);
 
-  const groupedDates = useMemo(() => {
-    return Array.from(
-      new Set([
-        ...foodEntries.map((entry) => entry.date),
-        ...activityEntries.map((entry) => entry.date),
-      ]),
-    ).sort((a, b) => b.localeCompare(a));
-  }, [foodEntries, activityEntries]);
-
-  const today = getToday();
-
-  function exportEntries() {
-    const rows = [
-      ["Date", "Type", "Name", "Status", "Calories", "Duration"],
-      ...foodEntries.map((entry) => [
-        entry.date,
-        "Nutrition",
-        entry.foodName,
-        getMealLabel(entry.mealSlot),
-        String(entry.kcal),
-        "",
-      ]),
-      ...activityEntries.map((entry) => [
-        entry.date,
-        "Activity",
-        entry.exerciseName,
-        getActivityLabel(entry.status),
-        "",
-        entry.durationMin === null ? "" : String(entry.durationMin),
-      ]),
-    ];
-
-    const csv = rows
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replaceAll('"', '""')}"`)
-          .join(","),
-      )
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "veya-history.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function renderDay(date: string) {
-    const meals = foodEntries.filter((entry) => entry.date === date);
-    const activities = activityEntries.filter(
-      (entry) => entry.date === date,
-    );
-
-    const totalKcal = meals.reduce((sum, entry) => sum + entry.kcal, 0);
-
-    const sortedMeals = [...meals].sort((a, b) =>
-      a.createdAt.localeCompare(b.createdAt),
-    );
-
-    const sortedActivities = [...activities].sort((a, b) =>
-      a.createdAt.localeCompare(b.createdAt),
-    );
-
-    return (
-      <div className="hs-card hs-day" key={date}>
-        <div className="hs-day-head">
-          <h3>{date === today ? "Today" : formatDate(date)}</h3>
-          <span>
-            {date === today ? "Day in progress" : "Entries saved"}
-          </span>
-        </div>
-
-        {sortedMeals.map((entry) => (
-          <div className="hs-entry" key={entry.entryId}>
-            <span className="hs-time">{formatTime(entry.createdAt)}</span>
-            <span className="hs-entry-name">
-              {getMealLabel(entry.mealSlot)} · {entry.foodName}
-            </span>
-            <strong>{Math.round(entry.kcal)} kcal</strong>
-          </div>
-        ))}
-
-        {sortedActivities.map((entry) => (
-          <div className="hs-entry" key={entry.entryId}>
-            <span className="hs-time">{formatTime(entry.createdAt)}</span>
-            <span className="hs-entry-name">
-              {entry.exerciseName} · {getActivityLabel(entry.status)}
-            </span>
-            <strong>
-              {entry.durationMin !== null
-                ? `${entry.durationMin} min`
-                : "—"}
-            </strong>
-          </div>
-        ))}
-
-        <div className="hs-day-footer">
-          <span>
-            {meals.length > 0
-              ? `Logged ${Math.round(totalKcal)} kcal`
-              : "No meals logged"}
-          </span>
-          <span>
-            {activities.length > 0
-              ? `${activities.length} activity records`
-              : "No activities recorded"}
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  const visibleDates =
-    tab === "nutrition"
-      ? groupedDates.filter((date) =>
-          foodEntries.some((entry) => entry.date === date),
-        )
-      : tab === "activity"
-        ? groupedDates.filter((date) =>
-            activityEntries.some((entry) => entry.date === date),
-          )
-        : groupedDates;
-
-  const visibleProposals = [...proposals].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  );
+  const today = todayIso();
 
   return (
     <div className="history">
       <div className="hs-heading">
         <div>
-          <h1>Your journey, without judgment</h1>
-          <p>Food and activity logs, and your decisions about plan changes.</p>
+          <h1>Day review</h1>
+          <p>What you planned and what you actually logged, for the day you choose.</p>
         </div>
-
-        <button className="hs-export" onClick={exportEntries}>
-          <Download size={14} />
-          Export entries
-        </button>
       </div>
 
       <div className="hs-toolbar">
         <div className="hs-tabs">
-          {(
-            [
-              ["overview", "Overview"],
-              ["nutrition", "Nutrition"],
-              ["activity", "Activity"],
-              ["changes", "Plan changes"],
-            ] as [HistoryTab, string][]
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              className={tab === value ? "active" : ""}
-              onClick={() => setTab(value)}
-            >
-              {label}
-            </button>
-          ))}
+          <button type="button" aria-label="Previous day" onClick={() => onDate(addDays(date, -1))}>
+            <ChevronLeft size={14} />
+          </button>
+          <button type="button" className="active" aria-current="date">
+            {date === today ? "Today" : formatLongDate(date)}
+          </button>
+          <button
+            type="button"
+            aria-label="Next day"
+            disabled={date >= today}
+            onClick={() => onDate(addDays(date, 1))}
+          >
+            <ChevronRight size={14} />
+          </button>
         </div>
-
-        <span className="hs-period">
+        <label className="hs-period">
           <CalendarDays size={14} />
-          {groupedDates.length > 0
-            ? `${groupedDates[groupedDates.length - 1]} — ${groupedDates[0]}`
-            : "No entries yet"}
-        </span>
+          <input
+            type="date"
+            aria-label="Review date"
+            value={date}
+            max={today}
+            onChange={(e) => e.target.value && onDate(e.target.value)}
+          />
+        </label>
       </div>
 
-      {(tab === "overview" || tab === "nutrition" || tab === "activity") && (
-        <>
-          {tab === "overview" && (
-            <div className="hs-top">
-              <div className="hs-card">
-                <div className="hs-card-head">
-                  <h2>Weight trend</h2>
-                  <span className="hs-link">No measurements yet</span>
-                </div>
-
-                <div className="hs-empty-measurements">
-                  <Scale size={28} />
-                  <p>
-                    Your weight history will appear here when measurement
-                    tracking is available.
-                  </p>
-                </div>
-              </div>
-
-              <div className="hs-card">
-                <h2>Your activity at a glance</h2>
-
-                <div className="hs-weights">
-                  <div>
-                    <strong className="hs-big">{foodEntries.length}</strong>
-                    <span>Food entries</span>
-                  </div>
-                  <div>
-                    <strong>{activityEntries.length}</strong>
-                    <span>Activity entries</span>
-                  </div>
-                  <div>
-                    <strong>{proposals.length}</strong>
-                    <span>Plan proposals</span>
-                  </div>
-                </div>
-
-                <p className="hs-small">
-                  These numbers reflect records saved in your account.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="hs-bottom">
-            <section>
-              <div className="hs-section-head">
-                <h2>
-                  {tab === "nutrition"
-                    ? "Nutrition entries"
-                    : tab === "activity"
-                      ? "Activity entries"
-                      : "Entry log"}
-                </h2>
-                <span className="hs-link">
-                  {visibleDates.length} days
-                </span>
-              </div>
-
-              {visibleDates.length === 0 ? (
-                <div className="hs-card hs-day">
-                  <h3>No entries yet</h3>
-                  <p>
-                    {tab === "nutrition"
-                      ? "Your logged meals will appear here."
-                      : tab === "activity"
-                        ? "Your completed and skipped activities will appear here."
-                        : "Your food and activity history will appear here as you use VEYA."}
-                  </p>
-                </div>
-              ) : (
-                visibleDates.map((date) => renderDay(date))
-              )}
-            </section>
-
-            {tab === "overview" && (
-              <section>
-                <div className="hs-section-head">
-                  <h2>Plan decisions</h2>
-                </div>
-
-                <div className="hs-card hs-decisions">
-                  {visibleProposals.length === 0 ? (
-                    <p>
-                      No plan adjustments yet. Your recovery decisions will
-                      appear here.
-                    </p>
-                  ) : (
-                    visibleProposals.map((proposal) => (
-                      <div
-                        className="hs-decision"
-                        key={proposal.proposalId}
-                      >
-                        <div className="hs-decision-top">
-                          <span>
-                            {formatDate(proposal.createdAt.slice(0, 10))} ·{" "}
-                            {formatTime(proposal.createdAt)}
-                          </span>
-                          <span
-                            className={`hs-pill ${getProposalClass(proposal.status)}`}
-                          >
-                            {getProposalLabel(proposal.status)}
-                          </span>
-                        </div>
-
-                        <h4>Plan adjustment · Version {proposal.baseVersion}</h4>
-                        <p>
-                          {proposal.changes.length} proposed change
-                          {proposal.changes.length === 1 ? "" : "s"}.
-                          {proposal.status === "PENDING"
-                            ? " The proposal is awaiting your decision."
-                            : proposal.status === "ACCEPTED"
-                              ? " You accepted this adjustment."
-                              : proposal.status === "REJECTED"
-                                ? " You declined this adjustment."
-                                : ""}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </section>
-            )}
-          </div>
-        </>
+      {error && (
+        <p className="app-error" role="alert">
+          {error}
+        </p>
       )}
-
-      {tab === "changes" && (
-        <section>
-          <div className="hs-section-head">
-            <h2>Plan decisions</h2>
-            <span className="hs-link">
-              {visibleProposals.length} proposals
-            </span>
-          </div>
-
-          <div className="hs-card hs-decisions">
-            {visibleProposals.length === 0 ? (
-              <p>
-                No plan adjustments yet. When VEYA suggests a plan recovery,
-                your decision will be recorded here.
-              </p>
-            ) : (
-              visibleProposals.map((proposal) => (
-                <div className="hs-decision" key={proposal.proposalId}>
-                  <div className="hs-decision-top">
-                    <span>
-                      {formatDate(proposal.createdAt.slice(0, 10))} ·{" "}
-                      {formatTime(proposal.createdAt)}
-                    </span>
-                    <span
-                      className={`hs-pill ${getProposalClass(proposal.status)}`}
-                    >
-                      {getProposalLabel(proposal.status)}
-                    </span>
-                  </div>
-
-                  <h4>Plan adjustment · Version {proposal.baseVersion}</h4>
-                  <p>
-                    {proposal.changes.length} proposed change
-                    {proposal.changes.length === 1 ? "" : "s"}.
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-      )}
+      {!error && !records && <p aria-busy="true">Loading the day...</p>}
+      {records && <DayContent date={date} records={records} />}
 
       <p className="hs-footer">VEYA · Reach your goals at your own pace</p>
     </div>
+  );
+}
+
+function DayContent({ date, records }: { date: string; records: DayRecords }) {
+  const { summary, foods, activities } = records;
+  const { plan, nutrition, activity } = summary;
+  const items = [...(plan?.items ?? [])].sort(byTime);
+  const sortedFoods = [...foods].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const sortedActivities = [...activities].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+  return (
+    <>
+      <div className="hs-top">
+        <div className="hs-card">
+          <h2>Nutrition</h2>
+          <div className="hs-weights">
+            <div>
+              <strong className="hs-big">{kcal(nutrition.consumedKcal)}</strong>
+              <span>kcal logged</span>
+            </div>
+            <div>
+              <strong>{kcal(nutrition.plannedKcal)}</strong>
+              <span>kcal planned</span>
+            </div>
+            <div>
+              <strong>{nutrition.targetKcal != null ? kcal(nutrition.targetKcal) : "—"}</strong>
+              <span>kcal goal</span>
+            </div>
+          </div>
+          <p className="hs-small">
+            Protein {Math.round(nutrition.consumedProteinG)} g · fat {Math.round(nutrition.consumedFatG)} g · carbs{" "}
+            {Math.round(nutrition.consumedCarbsG)} g
+            {nutrition.remainingKcal != null && ` · ${kcal(nutrition.remainingKcal)} kcal remaining`}
+          </p>
+        </div>
+
+        <div className="hs-card">
+          <h2>Activity and plan</h2>
+          <div className="hs-weights">
+            <div>
+              <strong className="hs-big">{activity.completedWorkoutMin}</strong>
+              <span>min done</span>
+            </div>
+            <div>
+              <strong>{activity.plannedWorkoutMin}</strong>
+              <span>min planned</span>
+            </div>
+            <div>
+              <strong>{plan ? `v${plan.activeVersion}` : "—"}</strong>
+              <span>plan version</span>
+            </div>
+          </div>
+          <p className="hs-small">
+            {plan
+              ? `Active version: ${CHANGE_REASONS[plan.changeReason]}. ${summary.openItems} ${summary.openItems === 1 ? "item" : "items"} still open.`
+              : "No plan was saved for this day."}
+          </p>
+        </div>
+      </div>
+
+      <div className="hs-bottom">
+        <section>
+          <div className="hs-section-head">
+            <h2>Planned</h2>
+            {plan && (
+              <Link className="hs-link" to={`/plan?date=${date}`}>
+                Open the plan
+              </Link>
+            )}
+          </div>
+          <div className="hs-card hs-day">
+            {items.length === 0 ? (
+              <p>{plan ? "This plan has no items." : "Nothing was planned for this day."}</p>
+            ) : (
+              items.map((item) => (
+                <div className="hs-entry" key={item.itemKey}>
+                  <span className="hs-time">{shortTime(item.plannedTime) || "—"}</span>
+                  <span className="hs-entry-name">
+                    {item.itemType === "MEAL"
+                      ? `${item.mealSlot ? SLOT_LABELS[item.mealSlot] : "Meal"} · ${item.meal?.name ?? "Meal"}`
+                      : `${item.exercise?.name ?? "Workout"} · ${item.durationMin ?? "—"} min`}
+                  </span>
+                  <span className={`hs-pill ${item.status === "COMPLETED" ? "success" : item.status === "PLANNED" ? "gray" : "warning"}`}>
+                    {STATUS_LABELS[item.status]}
+                  </span>
+                  <strong>{item.plannedKcal != null ? `${kcal(item.plannedKcal)} kcal` : ""}</strong>
+                </div>
+              ))
+            )}
+            {plan?.recoveryRequired && (
+              <p className="hs-small">
+                A significant deviation is open for this day.{" "}
+                <Link to={`/recovery/${plan.planId}`}>Review a recovery proposal</Link>
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section>
+          <div className="hs-section-head">
+            <h2>Logged</h2>
+            <Link className="hs-link" to={`/nutrition?date=${date}`}>
+              Open the diary
+            </Link>
+          </div>
+          <div className="hs-card hs-day">
+            {sortedFoods.length === 0 && sortedActivities.length === 0 && <p>Nothing was logged for this day.</p>}
+            {sortedFoods.map((entry) => (
+              <div className="hs-entry" key={entry.entryId}>
+                <span className="hs-time">{loggedAt(entry.createdAt)}</span>
+                <span className="hs-entry-name">
+                  {SLOT_LABELS[entry.mealSlot]} · {entry.foodName} · {Math.round(entry.portionG)} g
+                </span>
+                <strong>{kcal(entry.kcal)} kcal</strong>
+              </div>
+            ))}
+            {sortedActivities.map((entry) => (
+              <div className="hs-entry" key={entry.entryId}>
+                <span className="hs-time">{loggedAt(entry.createdAt)}</span>
+                <span className="hs-entry-name">
+                  {entry.exerciseName} · {ACTIVITY_LABELS[entry.status]}
+                </span>
+                <strong>{entry.durationMin != null ? `${entry.durationMin} min` : "—"}</strong>
+              </div>
+            ))}
+            <div className="hs-day-footer">
+              <span>
+                {sortedFoods.length} food {sortedFoods.length === 1 ? "entry" : "entries"}
+              </span>
+              <span>
+                {sortedActivities.length} activity {sortedActivities.length === 1 ? "record" : "records"}
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </>
   );
 }
 

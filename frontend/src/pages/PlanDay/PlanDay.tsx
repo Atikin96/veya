@@ -6,22 +6,7 @@ import { errorMessage, toApiError } from "../../api/errors";
 import { SLOT_LABELS, type Plan, type PlanItem } from "../../api/types";
 import { formatLongDate, shortTime, todayIso } from "../../utils/date";
 import "./PlanDay.css";
-
-const CHANGE_REASONS: Record<Plan["changeReason"], string> = {
-  INITIAL_PLAN: "initial plan",
-  MEAL_REPLACEMENT: "meal replaced",
-  EXERCISE_REPLACEMENT: "exercise replaced",
-  RECOVERY_ACCEPTED: "recovery proposal accepted",
-  RECOVERY_EDITED: "recovery proposal accepted with your edits",
-};
-
-const STATUS_LABELS: Record<PlanItem["status"], string> = {
-  PLANNED: "Planned",
-  COMPLETED: "Completed",
-  SKIPPED: "Skipped",
-  MISSED: "Missed",
-  CHANGED: "Changed",
-};
+import { CHANGE_REASONS, STATUS_LABELS } from "../../utils/plan-labels";
 
 /**
  * The active plan version of a day (US-09/US-12), its items and statuses (US-13/US-14), replacements (US-10/US-14)

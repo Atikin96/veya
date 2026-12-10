@@ -1,182 +1,115 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { CircleCheck, Dumbbell, Info, RefreshCw, SlidersHorizontal } from "lucide-react";
 import "./Dashboard.css";
-import { Link } from "react-router-dom";
-import {
-  CalendarDays,
-  Info,
-  Dumbbell,
-  CircleCheck,
-  RefreshCw,
-  SlidersHorizontal,
-} from "lucide-react";
 import dinner from "../../assets/images/dinner.png";
-import { readMockDatabase } from "../../api/mock/mock-storage";
 import { useAuth } from "../../auth/AuthContext";
+import { planApi } from "../../api/plan.api";
+import { toApiError } from "../../api/errors";
+import { SLOT_LABELS, type DaySummary, type PlanItem } from "../../api/types";
+import { addDays, formatLongDate, shortTime, todayIso } from "../../utils/date";
+import { CHANGE_REASONS, STATUS_LABELS, byTime } from "../../utils/plan-labels";
 
-const targetMacros = {
-  kcal: 2000,
-  proteinG: 120,
-  fatG: 65,
-  carbsG: 230,
-};
-
-function toDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+/** Monday-to-Sunday week that contains the date. */
+function weekOf(iso: string): string[] {
+  const [y, m, d] = iso.split("-").map(Number);
+  const offset = (new Date(y, m - 1, d).getDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => addDays(iso, i - offset));
 }
 
-function formatDate(dateKey: string): string {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  return new Date(year, month - 1, day, 12).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+function dayLabel(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return `${date.toLocaleDateString("en-US", { weekday: "short" })} ${date.getDate()}`;
 }
 
+function kcal(value: number): string {
+  return Math.round(value).toLocaleString("en-US");
+}
+
+/**
+ * US-20 day dashboard for the selected date: planned and actual nutrition, remaining totals, planned and completed
+ * activity and the active plan version, all from GET /api/v1/days/{date}/summary. Recovery is offered only when the
+ * server reports recoveryRequired (US-15).
+ */
 function Dashboard() {
-  const [database] = useState(() => readMockDatabase());
+  const [params, setParams] = useSearchParams();
+  const date = params.get("date") ?? todayIso();
+  return <DayDashboard key={date} date={date} onDate={(d) => setParams({ date: d })} />;
+}
 
-  const plan = database.plan;
-  const hasPlan = plan.items.length > 0;
+function DayDashboard({ date, onDate }: { date: string; onDate: (date: string) => void }) {
   const { account } = useAuth();
+  const [summary, setSummary] = useState<DaySummary | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    planApi
+      .getDaySummary(date)
+      .then((s) => active && setSummary(s))
+      .catch((e: unknown) => active && setError(toApiError(e).message));
+    return () => {
+      active = false;
+    };
+  }, [date]);
+
+  const today = todayIso();
   const displayName = account?.email ?? "there";
 
-  const isNewUser =
-    database.foodEntries.length === 0 && plan.items.length === 0;
-
-  const entries = database.foodEntries.filter(
-    (entry) => entry.date === plan.date,
+  const header = (
+    <div className="dashboard-date">
+      <div className="dashboard-date-info">
+        <h2>{formatLongDate(date)}</h2>
+        <p className="selected-date">{date === today ? "Today" : date < today ? "Past day" : "Upcoming day"}</p>
+      </div>
+      <div className="week-calendar">
+        {weekOf(date).map((day) => (
+          <button
+            key={day}
+            type="button"
+            className={`day-item ${day === date ? "active" : ""}`}
+            aria-pressed={day === date}
+            onClick={() => onDate(day)}
+          >
+            <span>{dayLabel(day)}</span>
+          </button>
+        ))}
+        <input
+          className="calendar-input"
+          type="date"
+          aria-label="Dashboard date"
+          value={date}
+          onChange={(e) => e.target.value && onDate(e.target.value)}
+        />
+      </div>
+    </div>
   );
 
-  const consumed = entries.reduce(
-    (total, entry) => ({
-      kcal: total.kcal + entry.kcal,
-      proteinG: total.proteinG + entry.proteinG,
-      fatG: total.fatG + entry.fatG,
-      carbsG: total.carbsG + entry.carbsG,
-    }),
-    { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
-  );
+  if (error) {
+    return (
+      <div className="dashboard">
+        {header}
+        <p className="app-error" role="alert">
+          {error}
+        </p>
+      </div>
+    );
+  }
+  if (!summary) {
+    return (
+      <div className="dashboard">
+        {header}
+        <p aria-busy="true">Loading your day...</p>
+      </div>
+    );
+  }
 
-  const macros = [
-    {
-      name: "Protein",
-      eaten: Math.round(consumed.proteinG),
-      goal: targetMacros.proteinG,
-      fill: "protein-fill",
-    },
-    {
-      name: "Fat",
-      eaten: Math.round(consumed.fatG),
-      goal: targetMacros.fatG,
-      fill: "fat-fill",
-    },
-    {
-      name: "Carbs",
-      eaten: Math.round(consumed.carbsG),
-      goal: targetMacros.carbsG,
-      fill: "carbs-fill",
-    },
-  ];
+  const { plan, nutrition, activity } = summary;
+  const isEmptyDay =
+    plan === null && nutrition.consumedKcal === 0 && activity.completedWorkoutMin === 0;
 
-  const mealItems = plan.items
-    .filter((item) => item.itemType === "MEAL")
-    .sort((a, b) => (a.plannedTime ?? "").localeCompare(b.plannedTime ?? ""));
-
-  const meals =
-    mealItems.length > 0
-      ? mealItems.map((item) => {
-          const linkedEntries = entries.filter(
-            (entry) => entry.planItemKey === item.itemKey,
-          );
-
-          const matchingEntries =
-            linkedEntries.length > 0
-              ? linkedEntries
-              : entries.filter((entry) => entry.mealSlot === item.mealSlot);
-
-          const isLogged =
-            item.status === "COMPLETED" || matchingEntries.length > 0;
-
-          const loggedCalories = matchingEntries.reduce(
-            (sum, entry) => sum + entry.kcal,
-            0,
-          );
-
-          return {
-            name: item.mealSlot
-              ? item.mealSlot.charAt(0) +
-                item.mealSlot.slice(1).toLowerCase()
-              : "Meal",
-            time: item.plannedTime?.slice(0, 5) ?? "—",
-            description: isLogged
-              ? matchingEntries.map((entry) => entry.foodName).join(", ")
-              : (item.meal?.name ?? "Planned meal"),
-            calories: isLogged ? loggedCalories : (item.plannedKcal ?? 0),
-            status: isLogged ? "logged" : "planned",
-            warning: undefined as string | undefined,
-          };
-        })
-      : entries.map((entry) => ({
-          name: entry.mealSlot
-            ? entry.mealSlot.charAt(0) +
-              entry.mealSlot.slice(1).toLowerCase()
-            : "Meal",
-          time: "Logged",
-          description: entry.foodName,
-          calories: entry.kcal,
-          status: "logged",
-          warning: undefined as string | undefined,
-        }));
-
-  const remainingPlannedKcal = plan.items
-    .filter(
-      (item) =>
-        item.itemType === "MEAL" &&
-        (item.status === "PLANNED" || item.status === "CHANGED"),
-    )
-    .reduce((sum, item) => sum + (item.plannedKcal ?? 0), 0);
-
-  const forecastKcal = consumed.kcal + remainingPlannedKcal;
-
-  const nextMeal = plan.items
-    .filter(
-      (item) =>
-        item.itemType === "MEAL" &&
-        (item.status === "PLANNED" || item.status === "CHANGED"),
-    )
-    .sort((a, b) =>
-      (a.plannedTime ?? "").localeCompare(b.plannedTime ?? ""),
-    )[0];
-
-  const workout = plan.items.find(
-    (item) =>
-      item.itemType === "WORKOUT" &&
-      (item.status === "PLANNED" || item.status === "CHANGED"),
-  );
-
-  const [year, month, day] = plan.date.split("-").map(Number);
-  const planDate = new Date(year, month - 1, day, 12);
-  const monday = new Date(planDate);
-  monday.setDate(planDate.getDate() - ((planDate.getDay() + 6) % 7));
-
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + index);
-
-    return {
-      label: `${date.toLocaleDateString("en-US", {
-        weekday: "short",
-      })} ${date.getDate()}`,
-      date: toDateKey(date),
-    };
-  });
-
-  if (isNewUser) {
+  if (isEmptyDay && date === today) {
     return (
       <div className="dashboard">
         <div className="dashboard-heading">
@@ -184,9 +117,8 @@ function Dashboard() {
             <h1>Welcome to VEYA, {displayName}!</h1>
             <p>Your plan fits your life, not the other way around.</p>
           </div>
-
           <div className="dashboard-actions">
-            <Link to="/plan/create" className="add-entry-button">
+            <Link to={`/plan/create?date=${date}`} className="add-entry-button">
               + Create my plan
             </Link>
             <Link to="/nutrition" className="add-entry-button">
@@ -194,36 +126,23 @@ function Dashboard() {
             </Link>
           </div>
         </div>
-
-        <div className="dashboard-date">
-          <div className="dashboard-date-info">
-            <h2>{formatDate(plan.date)}</h2>
-            <p className="selected-date">Your first day with VEYA</p>
-          </div>
-        </div>
-
+        {header}
         <section className="welcome-card">
           <div className="welcome-icon">
             <Dumbbell size={28} />
           </div>
-
-          <span className="welcome-eyebrow">YOUR JOURNEY STARTS HERE</span>
-
+          <span className="welcome-eyebrow">YOUR DAY STARTS HERE</span>
           <h2>Make your first day count.</h2>
-
           <p>
-            Start by adding a meal to your food diary. VEYA will help you track
-            your nutrition and build a plan that adapts to your everyday life.
+            Create a plan for today or add a meal to your food diary. VEYA compares what you planned with what you
+            actually did and helps you adjust the rest of the day.
           </p>
-
+          <Link to={`/plan/create?date=${date}`} className="welcome-button">
+            Create your daily plan →
+          </Link>
           <Link to="/nutrition" className="welcome-button">
             Open nutrition diary →
           </Link>
-
-          <Link to="/plan/create" className="welcome-button">
-            Create your daily plan →
-          </Link>
-
           <div className="welcome-features">
             <div>
               <CircleCheck size={17} />
@@ -239,75 +158,47 @@ function Dashboard() {
             </div>
           </div>
         </section>
-
         <footer className="dashboard-footer">
-          <p>
-            Your nutrition and activity data will appear here as you use VEYA.
-          </p>
           <p>VEYA · Reach your goals at your own pace</p>
         </footer>
       </div>
     );
   }
 
+  const items = [...(plan?.items ?? [])].sort(byTime);
+  const meals = items.filter((i) => i.itemType === "MEAL");
+  const workouts = items.filter((i) => i.itemType === "WORKOUT");
+  const nextMeal = meals.find((i) => i.status === "PLANNED");
+  const target = nutrition.targetKcal;
+  const ring = target ? Math.min(nutrition.consumedKcal / target, 1) * 301.6 : 0;
+  const activityShare =
+    activity.plannedWorkoutMin > 0
+      ? Math.min(activity.completedWorkoutMin / activity.plannedWorkoutMin, 1) * 100
+      : 0;
+
   return (
     <div className="dashboard">
       <div className="dashboard-heading">
         <div className="dashboard-heading-info">
-          <h1>Good afternoon, {displayName}</h1>
+          <h1>Hello, {displayName}</h1>
           <p>Your plan fits your life, not the other way around.</p>
         </div>
-        <Link to="/nutrition" className="add-entry-button">
+        <Link to={`/nutrition?date=${date}`} className="add-entry-button">
           + Add entry
         </Link>
       </div>
 
-      <div className="dashboard-date">
-        <div className="dashboard-date-info">
-          <h2>{formatDate(plan.date)}</h2>
-          <p className="selected-date">
-            {planDate.toLocaleDateString("en-US", {
-              weekday: "long",
-            })}
-            {" · Today"}
-          </p>
-        </div>
+      {header}
 
-        <div className="week-calendar">
-          {days.map((day) => (
-            <button
-              key={day.date}
-              className={`day-item ${day.date === plan.date ? "active" : ""}`}
-              type="button"
-            >
-              <span>{day.label}</span>
-            </button>
-          ))}
-          <button
-            className="calendar-button"
-            aria-label="Open calendar"
-            type="button"
-          >
-            <CalendarDays size={18} />
-          </button>
-        </div>
-      </div>
-
-      {plan.recoveryRequired && (
+      {plan?.recoveryRequired && (
         <section className="recovery-card">
           <div className="recovery-card-content">
             <Info className="recovery-card-icon" size={20} />
             <div className="recovery-card-heading">
               <h2>Your daily plan needs an adjustment.</h2>
-              <p>
-                Your logged meals stay unchanged. Review suggestions for the
-                remaining items in your plan.
-              </p>
+              <p>Your logged meals stay unchanged. Review a proposal for the remaining items of the day.</p>
             </div>
-            <Link
-              to="/nutrition/plan-review"
-              className="recovery-review-button"
-            >
+            <Link to={`/recovery/${plan.planId}`} className="recovery-review-button">
               Review the rest of the day
             </Link>
           </div>
@@ -317,218 +208,163 @@ function Dashboard() {
       <section className="dashboard-summary">
         <div className="card nutrition-card">
           <h2 className="card-title">Daily nutrition</h2>
-
           <div className="calories-info">
             <div className="calories-chart">
-              <svg viewBox="0 0 120 120" className="calories-circle">
+              <svg viewBox="0 0 120 120" className="calories-circle" aria-hidden="true">
                 <circle className="calories-circle-bg" cx="60" cy="60" r="48" />
                 <circle
                   className="calories-circle-progress"
                   cx="60"
                   cy="60"
                   r="48"
-                  style={{
-                    strokeDasharray: `${
-                      Math.min(consumed.kcal / targetMacros.kcal, 1) * 301.6
-                    } 301.6`,
-                  }}
+                  style={{ strokeDasharray: `${ring} 301.6` }}
                 />
               </svg>
               <div className="calories-chart-center">
-                <strong>
-                  {Math.round(consumed.kcal).toLocaleString("en-US")}
-                </strong>
+                <strong>{kcal(nutrition.consumedKcal)}</strong>
                 <span>eaten, kcal</span>
               </div>
             </div>
-
             <div className="remaining-info">
               <span>Remaining</span>
-              <strong>
-                {Math.round(targetMacros.kcal - consumed.kcal).toLocaleString(
-                  "en-US",
-                )}
-              </strong>
-              <span>
-                of {targetMacros.kcal.toLocaleString("en-US")} kcal for today
-              </span>
+              {target != null && nutrition.remainingKcal != null ? (
+                <>
+                  <strong>{kcal(nutrition.remainingKcal)}</strong>
+                  <span>of {kcal(target)} kcal goal</span>
+                </>
+              ) : (
+                <>
+                  <strong>—</strong>
+                  <Link to="/settings">Set your energy goal</Link>
+                </>
+              )}
             </div>
           </div>
-
           <div className="macros">
-            {macros.map((macro) => (
-              <div className="macro" key={macro.name}>
-                <div className="macro-value">
-                  <span>{macro.name}</span>
-                  <span>
-                    {macro.eaten} / {macro.goal} g
-                  </span>
-                </div>
-                <div className="progress">
-                  <div
-                    className={`progress-fill ${macro.fill}`}
-                    style={{
-                      width: `${Math.min(
-                        (macro.eaten / macro.goal) * 100,
-                        100,
-                      )}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
+            <div className="macro-value">
+              <span>Planned for the day</span>
+              <span>{kcal(nutrition.plannedKcal)} kcal</span>
+            </div>
+            <div className="macro-value">
+              <span>Protein</span>
+              <span>{Math.round(nutrition.consumedProteinG)} g</span>
+            </div>
+            <div className="macro-value">
+              <span>Fat</span>
+              <span>{Math.round(nutrition.consumedFatG)} g</span>
+            </div>
+            <div className="macro-value">
+              <span>Carbs</span>
+              <span>{Math.round(nutrition.consumedCarbsG)} g</span>
+            </div>
           </div>
         </div>
 
         <div className="card meals-card">
           <div className="meals-header">
-            <h2 className="card-title">Meals</h2>
-            <Link to="/nutrition" className="meals-link">
+            <h2 className="card-title">Planned meals</h2>
+            <Link to={`/nutrition?date=${date}`} className="meals-link">
               Go to diary →
             </Link>
           </div>
-
           <div className="meals-list">
             {meals.length > 0 ? (
-              meals.map((meal, index) => (
-                <div
-                  className="meal-item"
-                  key={`${meal.name}-${meal.time}-${index}`}
-                >
-                  <div className="meal-main">
-                    <div className="meal-title">
-                      <span className="meal-name">{meal.name}</span>
-                      <span className="meal-hour">{meal.time}</span>
-                    </div>
-                    <p className="meal-description">
-                      {meal.description}
-                      {meal.warning && (
-                        <>
-                          {" "}
-                          · <span className="meal-warning">{meal.warning}</span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  <div className="meal-side">
-                    <span className="meal-calories">
-                      {Math.round(meal.calories)}
-                    </span>
-                    <span className={`meal-status ${meal.status}`}>
-                      {meal.status === "logged" ? "Logged" : "Planned"}
-                    </span>
-                  </div>
-                </div>
-              ))
+              meals.map((item) => <MealRow key={item.itemKey} item={item} />)
             ) : (
               <p className="meal-description">
-                No meals recorded yet. Add your first meal in the diary.
+                {plan ? "This plan has no meals." : "No plan for this day yet."}
               </p>
             )}
           </div>
-
           <p className="meals-footer">
-            {hasPlan
-              ? `${Math.round(remainingPlannedKcal)} kcal still planned · daily forecast ${Math.round(forecastKcal).toLocaleString("en-US")} kcal`
-              : `No meal plan yet · ${Math.round(consumed.kcal).toLocaleString("en-US")} kcal logged today`}
+            {plan
+              ? `${summary.openItems} ${summary.openItems === 1 ? "item" : "items"} still open`
+              : `${kcal(nutrition.consumedKcal)} kcal logged without a plan`}
           </p>
         </div>
 
         <div className="card movement-card">
           <h2 className="card-title">Movement</h2>
-          <div className="workout">
-            <div className="workout-top">
-              <Dumbbell size={18} className="workout-icon" />
-              <span className={`meal-status ${workout ? "planned" : "logged"}`}>
-                {workout ? "Planned" : "No upcoming workout"}
-              </span>
-            </div>
-            <h3>{workout?.exercise?.name ?? "No workout planned"}</h3>
-            <p>
-              {workout
-                ? `${workout.plannedTime?.slice(0, 5) ?? "Time not set"} · ${workout.durationMin ?? "—"} min`
-                : "You can add an activity to your plan."}
-            </p>
-            <Link to="/workouts" className="outline-button">
-              Open workout
-            </Link>
-          </div>
+          {workouts.length > 0 ? (
+            workouts.map((w) => (
+              <div className="workout" key={w.itemKey}>
+                <div className="workout-top">
+                  <Dumbbell size={18} className="workout-icon" />
+                  <span className={`meal-status ${w.status === "PLANNED" ? "planned" : "logged"}`}>
+                    {STATUS_LABELS[w.status]}
+                  </span>
+                </div>
+                <h3>{w.exercise?.name ?? "Workout"}</h3>
+                <p>
+                  {shortTime(w.plannedTime) || "Any time"} · {w.durationMin ?? "—"} min
+                </p>
+              </div>
+            ))
+          ) : (
+            <p className="meal-description">No workout planned.</p>
+          )}
           <div className="activity">
             <div className="activity-row">
               <CircleCheck size={18} className="activity-icon" />
               <div>
-                <h4>Daily activity</h4>
-                <p>Keep moving at your own pace</p>
+                <h4>Activity</h4>
+                <p>
+                  {activity.completedWorkoutMin} of {activity.plannedWorkoutMin} planned minutes done
+                </p>
               </div>
             </div>
-            <div className="progress">
-              <div
-                className="progress-fill protein-fill"
-                style={{ width: workout ? "50%" : "100%" }}
-              />
+            <div
+              className="progress"
+              role="progressbar"
+              aria-label="Completed workout minutes"
+              aria-valuemin={0}
+              aria-valuemax={activity.plannedWorkoutMin}
+              aria-valuenow={activity.completedWorkoutMin}
+            >
+              <div className="progress-fill protein-fill" style={{ width: `${activityShare}%` }} />
             </div>
-            <p className="activity-caption">
-              {workout
-                ? "Your planned activity is still ahead"
-                : "No pending workouts"}
-            </p>
+            <Link to={`/workouts?date=${date}`} className="outline-button">
+              Open activity log
+            </Link>
           </div>
         </div>
       </section>
 
       <section className="dashboard-next">
         <div className="card next-meal-card">
-          <img
-            className="next-meal-image"
-            src={dinner}
-            alt="Meal illustration"
-          />
+          <img className="next-meal-image" src={dinner} alt="" />
           <div className="next-meal-info">
-            {!hasPlan ? (
+            {!plan ? (
               <>
                 <span className="next-meal-badge">Your next step</span>
-                <h2>Your personal plan starts here</h2>
-                <p>
-                  Your logged meals are saved. Create your daily plan when
-                  you're ready.
-                </p>
-                <div className="dashboard-actions">
-                  <Link to="/plan/create" className="outline-button">
-                    Create my daily plan
-                  </Link>
-                  <Link to="/workouts" className="outline-button">
-                    Explore activities
-                  </Link>
-                </div>
+                <h2>No plan for this day</h2>
+                <p>Create a plan from a suggested menu and add your workouts.</p>
+                <Link to={`/plan/create?date=${date}`} className="outline-button">
+                  Create a plan
+                </Link>
               </>
             ) : nextMeal ? (
               <>
                 <span className="next-meal-badge">
-                  Next · {nextMeal.mealSlot?.toLowerCase() ?? "Meal"} at{" "}
-                  {nextMeal.plannedTime?.slice(0, 5) ?? "—"}
+                  Next · {nextMeal.mealSlot ? SLOT_LABELS[nextMeal.mealSlot] : "Meal"}
+                  {nextMeal.plannedTime ? ` at ${shortTime(nextMeal.plannedTime)}` : ""}
                 </span>
-                <h2>{nextMeal.meal?.name ?? "Your next planned meal"}</h2>
-                <p>{nextMeal.plannedKcal ?? 0} kcal</p>
+                <h2>{nextMeal.meal?.name ?? "Planned meal"}</h2>
+                <p>{kcal(nextMeal.plannedKcal ?? 0)} kcal</p>
                 <Link
-                  to={
-                    nextMeal.mealSlot === "DINNER"
-                      ? "/nutrition/replace-dinner"
-                      : "/nutrition"
-                  }
+                  to={`/plan/${plan.planId}/items/${nextMeal.itemKey}/replace`}
                   className="outline-button with-icon"
                 >
                   <RefreshCw size={14} />
-                  {nextMeal.mealSlot === "DINNER"
-                    ? "Replace meal"
-                    : "Open nutrition diary"}
+                  Replace meal
                 </Link>
               </>
             ) : (
               <>
                 <span className="next-meal-badge">Daily plan</span>
-                <h2>All planned meals are completed</h2>
-                <p>You can review your nutrition diary.</p>
-                <Link to="/nutrition" className="outline-button">
+                <h2>No planned meals left</h2>
+                <p>Your diary shows what you actually ate.</p>
+                <Link to={`/nutrition?date=${date}`} className="outline-button">
                   Open diary
                 </Link>
               </>
@@ -539,36 +375,48 @@ function Dashboard() {
         <aside className="plans-card">
           <div className="plans-title">
             <SlidersHorizontal size={16} />
-            <h3>Evening plans changed?</h3>
+            <h3>{plan ? `Plan version ${plan.activeVersion}` : "Day conditions"}</h3>
           </div>
           <p className="plans-text">
-            Tell us how much time you have and what is available. VEYA will
-            suggest a suitable option.
+            {plan
+              ? `Active version: ${CHANGE_REASONS[plan.changeReason]}. Changed time, ingredients or equipment? Update today's conditions.`
+              : "Tell VEYA how much time you have and what is available before you plan the day."}
           </p>
-          <div className="plans-chips">
-            <span className="chip">Flexible time</span>
-            <span className="chip">Your equipment</span>
-          </div>
-          {plan.recoveryRequired ? (
-            <Link to="/nutrition/plan-review" className="plans-link">
-              Review your plan →
-            </Link>
-          ) : hasPlan ? (
-            <p className="plans-link">Your plan is up to date ✓</p>
-          ) : (
-            <Link to="/plan/create" className="plans-link">
-              Create your personal plan →
+          <Link to="/settings?tab=day" className="plans-link">
+            Update day conditions →
+          </Link>
+          {plan && (
+            <Link to={`/plan?date=${date}`} className="plans-link">
+              Open the plan →
             </Link>
           )}
         </aside>
       </section>
 
       <footer className="dashboard-footer">
-        <p>
-          Calories and macros are estimates; you can edit them in the diary.
-        </p>
+        <p>Calories and macros are estimates; you can correct them in the diary.</p>
         <p>VEYA · Reach your goals at your own pace</p>
       </footer>
+    </div>
+  );
+}
+
+function MealRow({ item }: { item: PlanItem }) {
+  return (
+    <div className="meal-item">
+      <div className="meal-main">
+        <div className="meal-title">
+          <span className="meal-name">{item.mealSlot ? SLOT_LABELS[item.mealSlot] : "Meal"}</span>
+          <span className="meal-hour">{shortTime(item.plannedTime) || "—"}</span>
+        </div>
+        <p className="meal-description">{item.meal?.name ?? "Planned meal"}</p>
+      </div>
+      <div className="meal-side">
+        <span className="meal-calories">{kcal(item.plannedKcal ?? 0)}</span>
+        <span className={`meal-status ${item.status === "PLANNED" ? "planned" : "logged"}`}>
+          {STATUS_LABELS[item.status]}
+        </span>
+      </div>
     </div>
   );
 }

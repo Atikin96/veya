@@ -164,7 +164,7 @@ function RecoveryReview({ planId, onRestart }: { planId: string; onRestart: () =
         <p className="pr-small">{state.error.message} Your plan has not been changed.</p>
         <BlockingConstraints constraints={state.error.blockingConstraints} />
         <div className="pr-buttons pr-inline">
-          <Link to="/settings" className="pr-edit">
+          <Link to="/settings?tab=day" className="pr-edit">
             Change today's conditions
           </Link>
           <Link to={`/plan?date=${state.plan.date}`} className="pr-decline">
