@@ -112,8 +112,33 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
-They create their own random accounts through the API. The API URL is `VITE_API_URL` (default
-`http://localhost:8080`; see `.env.example`).
+They create their own random accounts through the API, so they are independent of each other and of existing data.
+The browser uses `VITE_API_URL` (default `http://localhost:8080`; see `.env.example`); the tests' own API calls use
+`VEYA_API_URL` (same default). Never point either at a public environment.
+
+| Spec | Scenario | Stories |
+|---|---|---|
+| `auth.spec.ts` | A. registration with consents, sign-in errors, session, return to the requested page, 401 | US-01, US-30, NFR-08 |
+| `profile.spec.ts` | B. profile/goal, invalid values kept in the form, daily constraints per day | US-02, US-03, NFR-13 |
+| `planning.spec.ts` | C. suggestion → plan v1, meal/exercise replacement → v2/v3, item status, 409 | US-09, US-10, US-12–US-14 |
+| `diary.spec.ts` | D. manual and catalogue food entries, correction, removal, totals; workout logging | US-05–US-08, US-14 |
+| `recovery.spec.ts` | E. ACCEPT, REJECT, EDIT, invalid edit, stale proposal 409, no solution 422 | US-15–US-19, NFR-09/10 |
+| `dashboard.spec.ts` | F. day summary equals the API, loading and error states, date changes while loading | US-20, NFR-04, NFR-13 |
+| `account.spec.ts` | G. data export, account deletion (old token rejected), consent withdrawal | US-01, US-04, LEG-2, LEG-4 |
+| `authorization.spec.ts` | H. another user's plan, proposal and diary: 403/404, nothing leaks or changes | US-30, NFR-08 |
+| `accessibility.spec.ts` | axe WCAG 2.1 A/AA on every page, no horizontal scroll at 360/768/1280, keyboard-only flows | NFR-05, NFR-06 |
+| `navigation.spec.ts` | navigation smoke test | — |
+
+`retries` is 0: a failing test is a defect to investigate, not to re-run. Traces, screenshots and videos are kept for
+failed tests (`test-results/`), the HTML report is in `playwright-report/` (`npx playwright show-report`).
+
+CI (job `5 · E2E`) runs the same suite against the production build: to reproduce that locally, allow the preview
+origin in the API (`VEYA_CORS_ALLOWED_ORIGINS=http://localhost:4173` before `docker compose ... up -d`), then
+
+```bash
+VITE_API_URL=http://localhost:8080 npm run build
+E2E_PREVIEW=1 npx playwright test
+```
 
 ## API Documentation
 
