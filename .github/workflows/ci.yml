@@ -134,6 +134,8 @@ jobs:
           git diff --exit-code -- docs/api
       - name: Validate contract, examples, Postman collection
         run: python docs/api/tools/check_contract.py
+      - name: Reference catalogue (V12) matches its sourced fixtures
+        run: python infra/catalogue/build_catalogue.py --check
 
   frontend:
     name: "1 · Frontend: generated API types, lint, typecheck, unit tests, build"

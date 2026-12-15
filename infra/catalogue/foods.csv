@@ -1,0 +1,142 @@
+name,fdc_id,state,ingredients
+Rolled oats,173904,DRY,OAT;GLUTEN
+Banana,173944,RAW,BANANA
+"Milk, 2% fat",171267,READY_TO_EAT,MILK
+"Chicken breast, cooked",171477,COOKED,CHICKEN
+"White rice, cooked",168878,COOKED,RICE
+Broccoli,170379,RAW,BROCCOLI
+"Salmon, baked",175168,COOKED,FISH
+"Potatoes, boiled",170438,COOKED,POTATO
+Tofu,172476,READY_TO_EAT,SOY
+Mixed vegetables,170472,COOKED,VEGETABLES
+"Lentils, cooked",172421,COOKED,LENTIL
+Eggs,171287,RAW,EGG
+Whole wheat bread,172688,READY_TO_EAT,WHEAT;GLUTEN
+Peanut butter,174294,READY_TO_EAT,PEANUT
+Greek yogurt,171304,READY_TO_EAT,MILK
+Apple,171688,RAW,APPLE
+"Pasta, cooked",169737,COOKED,WHEAT;GLUTEN
+Tomato sauce,170054,READY_TO_EAT,TOMATO
+"Beef, lean, cooked",174031,COOKED,BEEF
+Olive oil,171413,READY_TO_EAT,
+Cottage cheese,172179,READY_TO_EAT,MILK
+"Buckwheat, cooked",170686,COOKED,BUCKWHEAT
+"Pork, cooked",167820,COOKED,PORK
+Almonds,170567,RAW,TREE_NUT
+"Chicken thigh, roasted",172388,COOKED,CHICKEN
+"Turkey breast, roasted",171496,COOKED,TURKEY
+"Ground beef 85% lean, cooked",174034,COOKED,BEEF
+"Beef sirloin steak, broiled",168635,COOKED,BEEF
+"Pork tenderloin, roasted",168250,COOKED,PORK
+"Ham, sliced",173864,READY_TO_EAT,PORK
+"Salmon, raw",175167,RAW,FISH
+"Cod, baked",171956,COOKED,FISH
+"Tuna, canned in water",173709,READY_TO_EAT,FISH
+"Mackerel, baked",175120,COOKED,FISH
+"Rainbow trout, baked",173718,COOKED,FISH
+"Tilapia, baked",175177,COOKED,FISH
+"Shrimp, cooked",175180,COOKED,SHELLFISH
+"Eggs, hard-boiled",173424,COOKED,EGG
+Egg white,172183,RAW,EGG
+"Milk, whole 3.25% fat",171265,READY_TO_EAT,MILK
+"Milk, 1% fat",170872,READY_TO_EAT,MILK
+"Greek yogurt, nonfat",170894,READY_TO_EAT,MILK
+"Yogurt, plain, whole milk",171284,READY_TO_EAT,MILK
+"Cottage cheese, 2% fat",172182,READY_TO_EAT,MILK
+Cheddar cheese,173414,READY_TO_EAT,MILK
+Mozzarella,170845,READY_TO_EAT,MILK
+Feta cheese,173420,READY_TO_EAT,MILK
+"Parmesan, grated",171247,READY_TO_EAT,MILK
+Ricotta,170851,READY_TO_EAT,MILK
+Cream cheese,173418,READY_TO_EAT,MILK
+Sour cream,171257,READY_TO_EAT,MILK
+"Butter, unsalted",173430,READY_TO_EAT,MILK
+"White rice, raw",168877,DRY,RICE
+"Brown rice, cooked",169704,COOKED,RICE
+"Whole-wheat pasta, cooked",168910,COOKED,WHEAT;GLUTEN
+"Oatmeal, cooked with water",173905,COOKED,OAT;GLUTEN
+"Buckwheat groats, dry",170685,DRY,BUCKWHEAT
+"Quinoa, cooked",168917,COOKED,
+"Bulgur, cooked",170287,COOKED,WHEAT;GLUTEN
+"Couscous, cooked",169700,COOKED,WHEAT;GLUTEN
+"Pearl barley, cooked",170285,COOKED,GLUTEN
+"Millet, cooked",168871,COOKED,
+White bread,174924,READY_TO_EAT,WHEAT;GLUTEN
+Rye bread,172684,READY_TO_EAT,WHEAT;GLUTEN
+Multigrain bread,168013,READY_TO_EAT,WHEAT;GLUTEN
+Flour tortilla,167535,READY_TO_EAT,WHEAT;GLUTEN
+"Egg noodles, cooked",168919,COOKED,WHEAT;GLUTEN;EGG
+Granola,171646,READY_TO_EAT,OAT;GLUTEN;TREE_NUT
+"Potatoes, baked with skin",170093,COOKED,POTATO
+Mashed potatoes with milk,170493,COOKED,POTATO;MILK
+"Sweet potato, baked",168483,COOKED,
+"Broccoli, boiled",169967,COOKED,BROCCOLI
+"Carrots, raw",170393,RAW,
+"Carrots, boiled",170394,COOKED,
+"Tomatoes, raw",170457,RAW,TOMATO
+Cucumber,168409,RAW,
+Romaine lettuce,169247,RAW,
+"Spinach, raw",168462,RAW,
+"Spinach, boiled",168463,COOKED,
+Red bell pepper,170108,RAW,
+Green bell pepper,170427,RAW,
+"Onion, raw",170000,RAW,
+Garlic,169230,RAW,
+"Zucchini, raw",169291,RAW,
+"Zucchini, boiled",169292,COOKED,
+Cauliflower,169986,RAW,
+White cabbage,169975,RAW,
+"Mushrooms, raw",169251,RAW,MUSHROOM
+"Mushrooms, boiled",169252,COOKED,MUSHROOM
+"Green beans, boiled",169141,COOKED,
+"Green peas, boiled",170017,COOKED,
+"Sweet corn, boiled",168399,COOKED,CORN
+"Eggplant, boiled",169229,COOKED,
+"Beets, boiled",169146,COOKED,
+Kale,168421,RAW,
+Avocado,171705,RAW,
+"Asparagus, boiled",168390,COOKED,
+Celery,169988,RAW,
+"Crushed tomatoes, canned",170501,READY_TO_EAT,TOMATO
+Marinara sauce,171192,READY_TO_EAT,TOMATO
+Orange,169097,RAW,
+Pear,169118,RAW,
+Strawberries,167762,RAW,
+Blueberries,171711,RAW,
+Raspberries,167755,RAW,
+Grapes,174683,RAW,
+Kiwi,168153,RAW,
+Mango,169910,RAW,
+Pineapple,169124,RAW,
+Peach,169928,RAW,
+Watermelon,167765,RAW,
+Raisins,168165,READY_TO_EAT,
+Lemon,167746,RAW,
+"Chickpeas, cooked",173757,COOKED,CHICKPEA
+"Black beans, cooked",173735,COOKED,BEANS
+"Kidney beans, cooked",175194,COOKED,BEANS
+"White beans, cooked",175203,COOKED,BEANS
+"Split peas, cooked",172429,COOKED,
+Hummus,174289,READY_TO_EAT,CHICKPEA;SESAME
+Edamame,168411,COOKED,SOY
+"Tofu, firm",172448,READY_TO_EAT,SOY
+Tempeh,174272,READY_TO_EAT,SOY
+"Soy milk, unsweetened",172446,READY_TO_EAT,SOY
+Canola oil,172336,READY_TO_EAT,
+Sunflower oil,171025,READY_TO_EAT,
+Sesame oil,171016,READY_TO_EAT,SESAME
+Walnuts,170187,RAW,TREE_NUT
+Cashews,170162,RAW,TREE_NUT
+Hazelnuts,170581,RAW,TREE_NUT
+"Peanuts, dry-roasted",173806,READY_TO_EAT,PEANUT
+Chia seeds,170554,DRY,
+Flaxseed,169414,DRY,
+Sunflower seeds,170562,DRY,
+Pumpkin seeds,170556,DRY,
+Sesame seeds,170150,DRY,SESAME
+Honey,169640,READY_TO_EAT,
+Jam,169641,READY_TO_EAT,
+"Dark chocolate, 70-85% cocoa",170273,READY_TO_EAT,
+Mayonnaise,171009,READY_TO_EAT,EGG
+Soy sauce (tamari),174278,READY_TO_EAT,SOY
+Pesto,171579,READY_TO_EAT,MILK;TREE_NUT

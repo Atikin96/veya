@@ -75,7 +75,10 @@ class NutritionApiTests extends ApiTestSupport {
                 .json();
         assertThat(meals.toString()).doesNotContain("Salmon with potatoes");
         for (JsonNode meal : meals) {
-            assertThat(meal.get("ingredientCodes").toString()).doesNotContain("FISH");
+            // element-wise: "SHELLFISH" is a different ingredient code than "FISH"
+            List<String> codes = new java.util.ArrayList<>();
+            meal.get("ingredientCodes").forEach(code -> codes.add(code.asString()));
+            assertThat(codes).doesNotContain("FISH");
             assertThat(meal.get("mealSlot").isNull()
                             || meal.get("mealSlot").asString().equals("DINNER"))
                     .isTrue();

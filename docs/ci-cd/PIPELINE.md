@@ -159,7 +159,7 @@ contains a test and coverage table; the job fails if fewer than 250 tests ran (g
    accessibility and 360/768/1280 layout checks. Every test registers its own random account; **no retries**
    (`retries: 0`), `forbidOnly` — any failure fails the job and blocks the release.
 5. Loads [`infra/perf/benchmark_catalogue.sql`](../../infra/perf/benchmark_catalogue.sql) into this disposable
-   database (108 meals, 108 exercises, so recovery runs with the full bounded set of 100 + 100 candidates) and runs
+   database (9 × the reference catalogue: 504 meals, 396 exercises, so recovery runs with the full bounded set of 100 + 100 candidates) and runs
    [`infra/perf/api_benchmark.py`](../../infra/perf/api_benchmark.py): 200 sequential recovery proposals for the UC-01
    day and 200 rounds of CRUD/summary requests on the loopback interface. The job fails when the recovery p95 exceeds
    2 s (NFR-02), a CRUD/summary p95 exceeds 500 ms (NFR-01), or proposals for identical input differ. The table is

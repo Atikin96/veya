@@ -4,7 +4,8 @@
 --
 -- ONLY for a disposable benchmark database (the CI E2E/benchmark job, or a local stack you are going to reset).
 -- This is NOT a migration and is never applied to staging or production. Remove with benchmark_catalogue_cleanup.sql.
--- Deterministic: 8 variants of every V10 meal and exercise with slightly different portions / MET values.
+-- Deterministic: 8 variants of every reference meal and exercise (V10 + V12) with slightly different portions / MET
+-- values.
 
 BEGIN;
 

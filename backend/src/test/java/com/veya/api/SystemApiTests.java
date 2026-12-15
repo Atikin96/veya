@@ -55,7 +55,7 @@ class SystemApiTests extends ApiTestSupport {
         assertThat(response.json().get("goals").size()).isEqualTo(3);
         assertThat(response.json().get("mealSlots").get(0).get("code").asString())
                 .isEqualTo("BREAKFAST");
-        assertThat(response.json().get("ingredients").size()).isEqualTo(21);
+        assertThat(response.json().get("ingredients").size()).isEqualTo(28); // 21 (V10) + 7 (V12)
 
         assertProblem(expect(401, "GET", "/api/v1/reference-data", null, null), 401, "AUTHENTICATION_REQUIRED");
     }

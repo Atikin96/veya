@@ -1,0 +1,45 @@
+name,compendium_code,equipment
+"Running, 10 km/h",12050,
+Brisk walking,17200,
+Bodyweight circuit,02032,
+Stretching,02101,
+Dumbbell strength training,02054,DUMBBELLS
+Kettlebell swings,02058,KETTLEBELL
+Resistance band workout,02054,RESISTANCE_BAND
+Yoga,02150,YOGA_MAT
+"Stationary cycling, moderate",01200,STATIONARY_BIKE
+Jump rope,02068,JUMP_ROPE
+"Rowing machine, moderate",02071,ROWING_MACHINE
+"Swimming, leisurely",18310,POOL
+"Walking, slow pace",17152,
+"Walking, moderate pace",17190,
+"Walking, very brisk pace",17220,
+"Hiking, no load",17082,
+Stair climbing,17131,
+"Jogging, self-selected pace",12020,
+"Running, 8 km/h",12030,
+"Running, 12 km/h",12080,
+"Treadmill walking, 5.6-6.3 km/h",17354,TREADMILL
+"Cycling, leisure, 16-19 km/h",01020,BICYCLE
+"Cycling, moderate, 19-22 km/h",01030,BICYCLE
+"Stationary cycling, light (50 W)",01214,STATIONARY_BIKE
+"Elliptical trainer, moderate",02048,ELLIPTICAL_TRAINER
+"Calisthenics, moderate (push-ups, sit-ups, lunges)",02022,
+"Calisthenics, vigorous (burpees, jumping jacks)",02020,
+"Core exercises (crunches, plank)",02024,
+"High-intensity intervals, moderate",02210,
+"High-intensity intervals, vigorous (Tabata)",02214,
+"Weight training, vigorous",02050,DUMBBELLS
+Squats and deadlifts with weights,02052,DUMBBELLS
+"Kettlebell circuit, vigorous",02040,KETTLEBELL
+Pilates,02105,YOGA_MAT
+Power yoga,02160,YOGA_MAT
+Sun salutations,02180,YOGA_MAT
+Tai chi / qigong,15670,
+"Aerobic dance, low impact",02005,
+"Aerobic dance, high impact",02006,
+Zumba (home video),02315,
+"Rowing machine, vigorous",02072,ROWING_MACHINE
+"Swimming laps, freestyle, slow",18240,POOL
+"Swimming, breaststroke, recreational",18265,POOL
+Water aerobics,02120,POOL

@@ -171,4 +171,4 @@ exactly one wins).
 | AQ-13 rule 3, AQ-14 target range | implemented as proposed (configurable tolerance, default ±20 %) |
 | Public deployment | **live** at https://veya-api-demo.duckdns.org (AWS EC2, verified externally 2026-11-24); deployment is manual (no CD step) — see [`DEPLOYMENT.md`](DEPLOYMENT.md) |
 | Frontend | not part of this repository yet (`frontend/` has only a README) |
-| Caching | not added: the only cache candidate (catalogue, 24 foods / 12 meals) is read in < 5 ms; no measured need |
+| Caching | not added for the local catalogue: it is bounded (V12: 141 foods / 56 meals / 44 exercises; planners read ≤ 100 candidates) and the NFR-02 benchmark passes without it; no measured need |

@@ -3,6 +3,7 @@ package com.veya.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.veya.integration.food.StubFoodProvider;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
@@ -36,8 +37,19 @@ class FoodProviderApiTests extends ApiTestSupport {
         JsonNode result =
                 expect(200, "GET", "/api/v1/foods?q=quinoa", user.token(), null).json();
         assertThat(result.get("providerStatus").asString()).isEqualTo("OK");
-        JsonNode quinoa = result.get("items").get(0);
-        assertThat(quinoa.get("source").asString()).isEqualTo("PROVIDER");
+        // local USDA "Quinoa, cooked" (V12) and the stub's provider product are both returned
+        List<JsonNode> provider = new java.util.ArrayList<>();
+        List<String> local = new java.util.ArrayList<>();
+        for (JsonNode item : result.get("items")) {
+            if ("PROVIDER".equals(item.get("source").asString())) {
+                provider.add(item);
+            } else {
+                local.add(item.get("name").asString());
+            }
+        }
+        assertThat(local).contains("Quinoa, cooked");
+        assertThat(provider).hasSize(1);
+        JsonNode quinoa = provider.get(0);
         assertThat(quinoa.get("attribution").asString()).contains("Open Food Facts");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM veya.food_item WHERE source = 'PROVIDER' AND external_ref = '4000000000001'",

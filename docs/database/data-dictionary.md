@@ -3,7 +3,7 @@
 > Generated from the PostgreSQL 17 catalog of schema `veya` by `infra/postgres/scripts/data_dictionary.sql`.
 > Descriptions are the `COMMENT ON` texts from the Flyway migrations. Do not edit by hand - regenerate.
 
-Schema version: **V11** (Flyway). Tables: **31**, views: **7**, routines: **26**, triggers: **27**.
+Schema version: **V12** (Flyway). Tables: **33**, views: **7**, routines: **26**, triggers: **27**.
 
 Conventions: `uuid` keys for user-owned records (not guessable), identity `bigint`/`smallint` keys for catalogue
 rows, natural code keys for reference vocabularies; `timestamptz` for instants, `date`/`time` for local plan
@@ -40,9 +40,11 @@ it is only a parameter format (`create_plan_version`) and the LEG-4 export resul
 - [`equipment`](#equipment) — Reference: training equipment that exercises may require and users may have available (US-03, US-14).
 - [`exercise`](#exercise) — Exercise catalogue entry for workout planning and replacement (US-12, US-14). MET values are estimates (LEG-6).
 - [`exercise_equipment`](#exercise_equipment) — Equipment required by an exercise; an exercise without rows needs no equipment (US-14).
+- [`exercise_source`](#exercise_source) — Provenance of a LOCAL exercise: the Compendium of Physical Activities entry its MET value comes from.
 - [`food_entry`](#food_entry) — Confirmed food diary entry (Fig. B.11 FoodEntry; US-06). Only user-confirmed values are stored.
 - [`food_item`](#food_item) — Normalized food catalogue entry with nutrition per 100 g (US-05). Values are estimates (LEG-6).
 - [`food_item_ingredient`](#food_item_ingredient) — Which ingredients a food item contains; used to apply exclusions and availability (US-03, US-10).
+- [`food_item_source`](#food_item_source) — Provenance of a LOCAL catalogue food: the published source record its per-100 g values come from.
 - [`goal_type`](#goal_type) — Reference: personal goal categories a profile can select (US-02).
 - [`ingredient`](#ingredient) — Reference: ingredients / product groups used for food exclusions and ingredient availability (US-03, US-10, Q3, Q5).
 - [`meal`](#meal) — Candidate meal (recipe) for meal planning and replacement (US-09, US-10). Nutrition is derived from its components (view v_meal_nutrition).
@@ -342,6 +344,32 @@ Equipment required by an exercise; an exercise without rows needs no equipment (
 - `CREATE INDEX exercise_equipment_equipment_idx ON veya.exercise_equipment USING btree (equipment_code)`
 - `CREATE UNIQUE INDEX exercise_equipment_pk ON veya.exercise_equipment USING btree (exercise_id, equipment_code)`
 
+### `exercise_source`
+
+Provenance of a LOCAL exercise: the Compendium of Physical Activities entry its MET value comes from.
+
+| Column | Type | Null | Default | Keys | Description |
+|---|---|---|---|---|---|
+| `exercise_id` | bigint | NOT NULL |  | PK, FK → `exercise` | The catalogue exercise (exercise.id). |
+| `compendium` | character varying(40) | NOT NULL |  |  | Source: ADULT_COMPENDIUM_2024 (2024 Adult Compendium of Physical Activities). |
+| `activity_code` | character varying(5) | NOT NULL |  |  | Five-digit compendium activity code. |
+| `major_heading` | character varying(60) | NOT NULL |  |  | Compendium major heading of the activity. |
+| `activity_description` | character varying(300) | NOT NULL |  |  | Compendium activity description as published. |
+| `source_met_value` | numeric(4,1) | NOT NULL |  |  | Published MET value (equals exercise.met_value). |
+| `citation` | character varying(300) | NOT NULL |  |  | Citation of the source. |
+
+**Constraints**
+
+- `exercise_source_pk` (primary key): `PRIMARY KEY (exercise_id)`
+- `exercise_source_exercise_fk` (foreign key): `FOREIGN KEY (exercise_id) REFERENCES exercise(id) ON DELETE CASCADE`
+- `exercise_source_code_format` (check): `CHECK (((activity_code)::text ~ '^[0-9]{5}$'::text))`
+- `exercise_source_compendium_check` (check): `CHECK (((compendium)::text = 'ADULT_COMPENDIUM_2024'::text))`
+- `exercise_source_met_range` (check): `CHECK (((source_met_value >= 1.0) AND (source_met_value <= 25.0)))`
+
+**Indexes**
+
+- `CREATE UNIQUE INDEX exercise_source_pk ON veya.exercise_source USING btree (exercise_id)`
+
 ### `food_entry`
 
 Confirmed food diary entry (Fig. B.11 FoodEntry; US-06). Only user-confirmed values are stored.
@@ -449,6 +477,42 @@ Which ingredients a food item contains; used to apply exclusions and availabilit
 
 - `CREATE INDEX food_item_ingredient_ingredient_idx ON veya.food_item_ingredient USING btree (ingredient_code)`
 - `CREATE UNIQUE INDEX food_item_ingredient_pk ON veya.food_item_ingredient USING btree (food_item_id, ingredient_code)`
+
+### `food_item_source`
+
+Provenance of a LOCAL catalogue food: the published source record its per-100 g values come from.
+
+| Column | Type | Null | Default | Keys | Description |
+|---|---|---|---|---|---|
+| `food_item_id` | bigint | NOT NULL |  | PK, FK → `food_item` | The catalogue food (food_item.id). |
+| `dataset` | character varying(40) | NOT NULL |  | UQ | Source dataset: USDA_FDC_SR_LEGACY (USDA FoodData Central, SR Legacy). |
+| `dataset_release` | character varying(20) | NOT NULL |  |  | Release of the source dataset, e.g. 2018-04. |
+| `fdc_id` | integer | NOT NULL |  | UQ | FoodData Central identifier of the source food. |
+| `ndb_number` | integer | NULL |  |  | Legacy NDB number of the source food. |
+| `source_description` | character varying(300) | NOT NULL |  |  | Description of the source food as published. |
+| `preparation_state` | character varying(15) | NOT NULL |  |  | State the values refer to: RAW, COOKED, DRY (uncooked dry product) or READY_TO_EAT. |
+| `basis` | character varying(30) | NOT NULL | `'PER_100G_EDIBLE_PORTION'::character varying` |  | Serving basis of the source values: per 100 g edible portion. |
+| `source_kcal` | numeric(8,3) | NOT NULL |  |  | Published energy per 100 g, kcal (nutrient 1008), before rounding. |
+| `source_protein_g` | numeric(8,3) | NOT NULL |  |  | Published protein per 100 g, g (nutrient 1003), before rounding. |
+| `source_fat_g` | numeric(8,3) | NOT NULL |  |  | Published total lipid per 100 g, g (nutrient 1004), before rounding. |
+| `source_carbs_g` | numeric(8,3) | NOT NULL |  |  | Published carbohydrate by difference per 100 g, g (nutrient 1005), before rounding. |
+| `transformation` | character varying(300) | NOT NULL |  |  | How the stored food_item values were derived from the source values. |
+| `licence` | character varying(200) | NOT NULL |  |  | Licence and attribution of the source data. |
+
+**Constraints**
+
+- `food_item_source_fdc_uq` (unique): `UNIQUE (dataset, fdc_id)`
+- `food_item_source_pk` (primary key): `PRIMARY KEY (food_item_id)`
+- `food_item_source_food_fk` (foreign key): `FOREIGN KEY (food_item_id) REFERENCES food_item(id) ON DELETE CASCADE`
+- `food_item_source_basis_check` (check): `CHECK (((basis)::text = 'PER_100G_EDIBLE_PORTION'::text))`
+- `food_item_source_dataset_check` (check): `CHECK (((dataset)::text = 'USDA_FDC_SR_LEGACY'::text))`
+- `food_item_source_state_check` (check): `CHECK (((preparation_state)::text = ANY ((ARRAY['RAW'::character varying, 'COOKED'::character varying, 'DRY'::character varying, 'READY_TO_EAT'::character varying])::text[])))`
+- `food_item_source_values_check` (check): `CHECK (((source_kcal >= (0)::numeric) AND (source_protein_g >= (0)::numeric) AND (source_fat_g >= (0)::numeric) AND (source_carbs_g >= (0)::numeric)))`
+
+**Indexes**
+
+- `CREATE UNIQUE INDEX food_item_source_fdc_uq ON veya.food_item_source USING btree (dataset, fdc_id)`
+- `CREATE UNIQUE INDEX food_item_source_pk ON veya.food_item_source USING btree (food_item_id)`
 
 ### `goal_type`
 

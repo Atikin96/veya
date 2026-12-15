@@ -25,9 +25,11 @@ class SchemaStructureTests extends DatabaseTestSupport {
             "equipment",
             "exercise",
             "exercise_equipment",
+            "exercise_source",
             "food_entry",
             "food_item",
             "food_item_ingredient",
+            "food_item_source",
             "goal_type",
             "ingredient",
             "meal",
@@ -62,7 +64,7 @@ class SchemaStructureTests extends DatabaseTestSupport {
                 "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
                 String.class);
 
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
     }
 
     @Test
@@ -161,24 +163,24 @@ class SchemaStructureTests extends DatabaseTestSupport {
     }
 
     @Test
-    @DisplayName("Reference data is loaded by migration V10")
+    @DisplayName("Reference data is loaded by migrations V10 and V12")
     void referenceDataLoaded() {
         assertThat(app.queryForObject("SELECT kcal_deviation_threshold FROM recovery_setting", Integer.class))
                 .isEqualTo(200);
         assertThat(app.queryForList("SELECT code FROM meal_slot ORDER BY sort_order", String.class))
                 .containsExactly("BREAKFAST", "LUNCH", "DINNER", "SNACK");
-        // V10 rows only: provider products cached at runtime (source PROVIDER) are not reference data
+        // V10 + V12 rows only: provider products cached at runtime (source PROVIDER) are not reference data
         assertThat(app.queryForObject("SELECT count(*) FROM food_item WHERE source = 'LOCAL'", Integer.class))
-                .isEqualTo(24);
+                .isEqualTo(141);
         assertThat(app.queryForObject("SELECT count(*) FROM meal", Integer.class))
-                .isEqualTo(12);
+                .isEqualTo(56);
         assertThat(app.queryForObject("SELECT count(*) FROM exercise", Integer.class))
-                .isEqualTo(12);
+                .isEqualTo(44);
         assertThat(app.queryForObject("SELECT count(*) FROM consent_document", Integer.class))
                 .isEqualTo(2);
         // Every meal has components and therefore derived nutrition.
         assertThat(app.queryForObject("SELECT count(*) FROM v_meal_nutrition WHERE kcal > 0", Integer.class))
-                .isEqualTo(12);
+                .isEqualTo(56);
     }
 
     @Test
@@ -210,6 +212,7 @@ class SchemaStructureTests extends DatabaseTestSupport {
 
         assertThat(plan).isNotEmpty();
         assertThat(String.join("\n", forced)).contains("food_item_name_trgm_idx");
-        assertThat(found).isEqualTo(1);
+        // Chicken breast, Chicken thigh, Chickpeas (V12 catalogue)
+        assertThat(found).isEqualTo(3);
     }
 }

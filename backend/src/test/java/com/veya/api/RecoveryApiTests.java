@@ -151,9 +151,11 @@ class RecoveryApiTests extends ApiTestSupport {
                 .doesNotContain(itemKey(plan, "BREAKFAST"))
                 .doesNotContain(itemKey(plan, "LUNCH"));
         JsonNode totals = proposal.get("totals");
-        assertThat(totals.get("forecastKcal").asDouble())
-                .isEqualTo(totals.get("consumedKcal").asDouble()
-                        + totals.get("remainingPlannedKcalAfter").asDouble());
+        // exact decimal arithmetic: the API returns kcal with one decimal place
+        assertThat(totals.get("forecastKcal").decimalValue())
+                .isEqualByComparingTo(totals.get("consumedKcal")
+                        .decimalValue()
+                        .add(totals.get("remainingPlannedKcalAfter").decimalValue()));
         assertThat(versions(planId)).isEqualTo(1); // the plan does not change before a decision
 
         assertThat(expect(200, "GET", PROPOSAL, PROPOSAL.replace("{proposalId}", proposalId), anna.token(), null)

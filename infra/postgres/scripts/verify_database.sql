@@ -3,7 +3,7 @@
 --   docker exec veya-postgres sh -c 'PGPASSWORD="$VEYA_ADMIN_PASSWORD" psql -X -h localhost \
 --       -U veya_admin_user -d veya -f /veya/scripts/verify_database.sql'
 
-\echo '== 1. Flyway migrations (expect V1..V11, all successful)'
+\echo '== 1. Flyway migrations (expect V1..V12, all successful)'
 SELECT version, description, installed_by, success
 FROM veya.flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank;
 

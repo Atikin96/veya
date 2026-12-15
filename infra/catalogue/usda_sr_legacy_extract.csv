@@ -1,0 +1,142 @@
+fdc_id,ndb_number,description,energy_kcal,protein_g,fat_g,carbohydrate_g
+167535,18970,"Tortillas, ready-to-bake or -fry, flour, shelf stable",297,8.01,7.58,49.27
+167746,9150,"Lemons, raw, without peel",29,1.1,0.3,9.32
+167755,9302,"Raspberries, raw",52,1.2,0.65,11.94
+167762,9316,"Strawberries, raw",32,0.67,0.3,7.68
+167765,9326,"Watermelon, raw",30,0.61,0.15,7.55
+167820,10022,"Pork, fresh, loin, whole, separable lean and fat, cooked, broiled",242,27.32,13.92,0
+168013,28397,"Bread, multi-grain (includes whole-grain)",265,13.36,4.23,43.34
+168153,9148,"Kiwifruit, green, raw",61,1.14,0.52,14.66
+168165,9298,"Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)",299,3.3,0.25,79.32
+168250,10061,"Pork, fresh, loin, tenderloin, separable lean only, cooked, roasted",143,26.17,3.51,0
+168390,11012,"Asparagus, cooked, boiled, drained",22,2.4,0.22,4.11
+168399,11179,"Corn, sweet, yellow, frozen, kernels cut off cob, boiled, drained, without salt",81,2.55,0.67,19.3
+168409,11205,"Cucumber, with peel, raw",15,0.65,0.11,3.63
+168411,11212,"Edamame, frozen, prepared",121,11.91,5.2,8.91
+168421,11233,"Kale, raw",35,2.92,1.49,4.42
+168462,11457,"Spinach, raw",23,2.86,0.39,3.63
+168463,11458,"Spinach, cooked, boiled, drained, without salt",23,2.97,0.26,3.75
+168483,11508,"Sweet potato, cooked, baked in skin, flesh, without salt",90,2.01,0.15,20.71
+168635,13455,"Beef, top sirloin, steak, separable lean only, trimmed to 0"" fat, choice, cooked, broiled",188,30.29,6.55,0
+168871,20032,"Millet, cooked",119,3.51,1,23.67
+168877,20044,"Rice, white, long-grain, regular, raw, enriched",365,7.13,0.66,79.95
+168878,20045,"Rice, white, long-grain, regular, enriched, cooked",130,2.69,0.28,28.17
+168910,20125,"Pasta, whole-wheat, cooked (Includes foods for USDA's Food Distribution Program)",149,5.99,1.71,30.07
+168917,20137,"Quinoa, cooked",120,4.4,1.92,21.3
+168919,20310,"Noodles, egg, cooked, enriched, with added salt",138,4.54,2.07,25.16
+169097,9200,"Oranges, raw, all commercial varieties",47,0.94,0.12,11.75
+169118,9252,"Pears, raw",57,0.36,0.14,15.23
+169124,9266,"Pineapple, raw, all varieties",50,0.54,0.12,13.12
+169141,11053,"Beans, snap, green, cooked, boiled, drained, without salt",35,1.89,0.28,7.88
+169146,11081,"Beets, cooked, boiled, drained",44,1.68,0.18,9.96
+169229,11210,"Eggplant, cooked, boiled, drained, without salt",35,0.83,0.23,8.73
+169230,11215,"Garlic, raw",149,6.36,0.5,33.06
+169247,11251,"Lettuce, cos or romaine, raw",17,1.23,0.3,3.29
+169251,11260,"Mushrooms, white, raw",22,3.09,0.34,3.26
+169252,11261,"Mushrooms, white, cooked, boiled, drained, without salt",28,2.17,0.47,5.29
+169291,11477,"Squash, summer, zucchini, includes skin, raw",17,1.21,0.32,3.11
+169292,11478,"Squash, summer, zucchini, includes skin, cooked, boiled, drained, without salt",15,1.14,0.36,2.69
+169414,12220,"Seeds, flaxseed",534,18.29,42.16,28.88
+169640,19296,Honey,304,0.3,0,82.4
+169641,19297,Jams and preserves,278,0.37,0.07,68.86
+169700,20029,"Couscous, cooked",112,3.79,0.16,23.22
+169704,20037,"Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",123,2.74,0.97,25.58
+169737,20121,"Pasta, cooked, enriched, without added salt",158,5.8,0.93,30.86
+169910,9176,"Mangos, raw",60,0.82,0.38,14.98
+169928,9236,"Peaches, yellow, raw",39,0.91,0.25,9.54
+169967,11091,"Broccoli, cooked, boiled, drained, without salt",35,2.38,0.41,7.18
+169975,11109,"Cabbage, raw",25,1.28,0.1,5.8
+169986,11135,"Cauliflower, raw",25,1.92,0.28,4.97
+169988,11143,"Celery, raw",14,0.69,0.17,2.97
+170000,11282,"Onions, raw",40,1.1,0.1,9.34
+170017,11313,"Peas, green, frozen, cooked, boiled, drained, without salt",78,5.15,0.27,14.26
+170054,11549,"Tomato products, canned, sauce",24,1.2,0.3,5.31
+170093,11674,"Potatoes, baked, flesh and skin, without salt",93,2.5,0.13,21.15
+170108,11821,"Peppers, sweet, red, raw",26,0.99,0.3,6.03
+170150,12023,"Seeds, sesame seeds, whole, dried",573,17.73,49.67,23.45
+170162,12087,"Nuts, cashew nuts, raw",553,18.22,43.85,30.19
+170187,12155,"Nuts, walnuts, english",654,15.23,65.21,13.71
+170273,19904,"Chocolate, dark, 70-85% cacao solids",598,7.79,42.63,45.9
+170285,20006,"Barley, pearled, cooked",123,2.26,0.44,28.22
+170287,20013,"Bulgur, cooked",83,3.08,0.24,18.58
+170379,11090,"Broccoli, raw",34,2.82,0.37,6.64
+170393,11124,"Carrots, raw",41,0.93,0.24,9.58
+170394,11125,"Carrots, cooked, boiled, drained, without salt",35,0.76,0.18,8.22
+170427,11333,"Peppers, sweet, green, raw",20,0.86,0.17,4.64
+170438,11365,"Potatoes, boiled, cooked in skin, flesh, without salt",87,1.87,0.1,20.13
+170457,11529,"Tomatoes, red, ripe, raw, year round average",18,0.88,0.2,3.89
+170472,11584,"Vegetables, mixed, frozen, cooked, boiled, drained, without salt",65,2.86,0.15,13.09
+170493,11657,"Potatoes, mashed, home-prepared, whole milk added",83,1.91,0.57,17.57
+170501,11693,"Tomatoes, crushed, canned",32,1.64,0.28,7.29
+170554,12006,"Seeds, chia seeds, dried",486,16.54,30.74,42.12
+170556,12014,"Seeds, pumpkin and squash seed kernels, dried",559,30.23,49.05,10.71
+170562,12036,"Seeds, sunflower seed kernels, dried",584,20.78,51.46,20
+170567,12061,"Nuts, almonds",579,21.15,49.93,21.55
+170581,12120,"Nuts, hazelnuts or filberts",628,14.95,60.75,16.7
+170685,20009,"Buckwheat groats, roasted, dry",346,11.73,2.71,74.95
+170686,20010,"Buckwheat groats, roasted, cooked",92,3.38,0.62,19.94
+170845,1026,"Cheese, mozzarella, whole milk",299,22.17,22.14,2.4
+170851,1036,"Cheese, ricotta, whole milk",150,7.54,10.18,7.27
+170872,1082,"Milk, lowfat, fluid, 1% milkfat, with added vitamin A and vitamin D",42,3.37,0.97,4.99
+170894,1256,"Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)",59,10.19,0.39,3.6
+171009,4025,"Salad dressing, mayonnaise, regular",680,0.96,74.85,0.57
+171016,4058,"Oil, sesame, salad or cooking",884,0,100,0
+171025,4506,"Oil, sunflower, linoleic, (approx. 65%)",884,0,100,0
+171192,6931,"Sauce, pasta, spaghetti/marinara, ready-to-serve",50,1.39,1.61,7.43
+171247,1032,"Cheese, parmesan, grated",420,28.42,27.84,13.91
+171257,1056,"Cream, sour, cultured",198,2.44,19.35,4.63
+171265,1077,"Milk, whole, 3.25% milkfat, with added vitamin D",61,3.15,3.25,4.8
+171267,1079,"Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D",50,3.3,1.98,4.8
+171284,1116,"Yogurt, plain, whole milk",61,3.47,3.25,4.66
+171287,1123,"Egg, whole, raw, fresh",143,12.56,9.51,0.72
+171304,1293,"Yogurt, Greek, plain, whole milk",97,9,5,3.98
+171413,4053,"Oil, olive, salad or cooking",884,0,100,0
+171477,5064,"Chicken, broilers or fryers, breast, meat only, cooked, roasted",165,31.02,3.57,0
+171496,5220,"Turkey, whole, breast, meat only, cooked, roasted",147,30.13,2.08,0
+171579,6626,"Sauce, pesto, ready-to-serve, refrigerated",418,9.83,37.6,10.09
+171646,8037,"Cereals ready-to-eat, granola, homemade",489,13.67,24.31,53.88
+171688,9003,"Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",52,0.26,0.17,13.81
+171705,9037,"Avocados, raw, all commercial varieties",160,2,14.66,8.53
+171711,9050,"Blueberries, raw",57,0.74,0.33,14.49
+171956,15016,"Fish, cod, Atlantic, cooked, dry heat",105,22.83,0.86,0
+172179,1012,"Cheese, cottage, creamed, large or small curd",98,11.12,4.3,3.38
+172182,1015,"Cheese, cottage, lowfat, 2% milkfat",81,10.45,2.27,4.76
+172183,1124,"Egg, white, raw, fresh",52,10.9,0.17,0.73
+172336,4582,"Oil, canola",884,0,100,0
+172388,5098,"Chicken, broilers or fryers, thigh, meat only, cooked, roasted",179,24.76,8.15,0
+172421,16070,"Lentils, mature seeds, cooked, boiled, without salt",116,9.02,0.38,20.13
+172429,16086,"Peas, split, mature seeds, cooked, boiled, without salt",118,8.34,0.39,21.1
+172446,16120,"Soymilk, original and vanilla, unfortified",54,3.27,1.75,6.28
+172448,16126,"Tofu, firm, prepared with calcium sulfate and magnesium chloride (nigari)",78,9.04,4.17,2.85
+172476,16427,"Tofu, raw, regular, prepared with calcium sulfate",76,8.08,4.78,1.87
+172684,18060,"Bread, rye",259,8.5,3.3,48.3
+172688,18075,"Bread, whole-wheat, commercially prepared",252,12.45,3.5,42.71
+173414,1009,"Cheese, cheddar (Includes foods for USDA's Food Distribution Program)",403,22.87,33.31,3.37
+173418,1017,"Cheese, cream",350,6.15,34.44,5.52
+173420,1019,"Cheese, feta",265,14.21,21.49,3.88
+173424,1129,"Egg, whole, cooked, hard-boiled",155,12.58,10.61,1.12
+173430,1145,"Butter, without salt",717,0.85,81.11,0.06
+173709,15121,"Fish, tuna, light, canned in water, drained solids (Includes foods for USDA's Food Distribution Program)",86,19.44,0.96,0
+173718,15241,"Fish, trout, rainbow, farmed, cooked, dry heat",168,23.8,7.38,0
+173735,16015,"Beans, black, mature seeds, cooked, boiled, without salt",132,8.86,0.54,23.71
+173757,16057,"Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt",164,8.86,2.59,27.42
+173806,16390,"Peanuts, all types, dry-roasted, without salt",587,24.35,49.66,21.26
+173864,7029,"Ham, sliced, regular (approximately 11% fat)",164,16.6,8.8,3.63
+173904,8120,"Cereals, oats, regular and quick, not fortified, dry",379,13.15,6.52,67.7
+173905,8121,"Cereals, oats, regular and quick, unenriched, cooked with water (includes boiling and microwaving), without salt",71,2.54,1.52,12
+173944,9040,"Bananas, raw",89,1.09,0.33,22.84
+174031,23563,"Beef, ground, 90% lean meat / 10% fat, patty, cooked, broiled",217,26.11,11.75,0
+174034,23570,"Beef, ground, 85% lean meat / 15% fat, crumbles, cooked, pan-browned",256,27.73,15.3,0
+174272,16114,Tempeh,192,20.29,10.8,7.64
+174278,16124,Soy sauce made from soy (tamari),60,10.51,0.1,5.57
+174289,16158,"Hummus, commercial",237,7.78,17.82,15
+174294,16167,"Peanut Butter, smooth (Includes foods for USDA's Food Distribution Program)",588,21.93,49.54,23.98
+174683,9132,"Grapes, red or green (European type, such as Thompson seedless), raw",69,0.72,0.16,18.1
+174924,18069,"Bread, white, commercially prepared (includes soft bread crumbs)",266,8.85,3.33,49.42
+175120,15047,"Fish, mackerel, Atlantic, cooked, dry heat",262,23.85,17.81,0
+175167,15236,"Fish, salmon, Atlantic, farmed, raw",208,20.42,13.42,0
+175168,15237,"Fish, salmon, Atlantic, farmed, cooked, dry heat",206,22.1,12.35,0
+175177,15262,"Fish, tilapia, cooked, dry heat",128,26.15,2.65,0
+175180,15271,"Crustaceans, shrimp, cooked",99,23.98,0.28,0.2
+175194,16033,"Beans, kidney, red, mature seeds, cooked, boiled, without salt",127,8.67,0.5,22.8
+175203,16050,"Beans, white, mature seeds, cooked, boiled, without salt",139,9.73,0.35,25.09

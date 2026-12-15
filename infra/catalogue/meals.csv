@@ -1,0 +1,57 @@
+name,slot,prep_time_min,components
+Oatmeal with banana,BREAKFAST,10,"Rolled oats=60|Milk, 2% fat=200|Banana=100"
+Scrambled eggs on toast,BREAKFAST,10,Eggs=120|Whole wheat bread=60
+Greek yogurt with apple,SNACK,3,Greek yogurt=200|Apple=150
+Chicken rice bowl,LUNCH,20,"Chicken breast, cooked=150|White rice, cooked=200|Broccoli=100|Olive oil=10"
+Pasta bolognese,LUNCH,30,"Pasta, cooked=200|Beef, lean, cooked=100|Tomato sauce=120"
+Lentil soup,,35,"Lentils, cooked=250|Mixed vegetables=150|Olive oil=10"
+Salmon with potatoes,DINNER,30,"Salmon, baked=150|Potatoes, boiled=250|Broccoli=100"
+Tofu vegetable stir-fry,DINNER,20,"Tofu=200|Mixed vegetables=200|White rice, cooked=150|Olive oil=10"
+Buckwheat with chicken,DINNER,25,"Buckwheat, cooked=200|Chicken breast, cooked=120|Mixed vegetables=100"
+Pork with potatoes,DINNER,35,"Pork, cooked=150|Potatoes, boiled=250"
+Cottage cheese with almonds,SNACK,3,Cottage cheese=200|Almonds=20
+Peanut butter toast,SNACK,3,Whole wheat bread=60|Peanut butter=20
+Oatmeal with blueberries and walnuts,BREAKFAST,10,"Rolled oats=50|Milk, 2% fat=200|Blueberries=80|Walnuts=15"
+Greek yogurt with strawberries and honey,BREAKFAST,5,Greek yogurt=200|Strawberries=120|Honey=10
+Vegetable omelette,BREAKFAST,15,"Eggs=150|Spinach, raw=50|Red bell pepper=60|Onion, raw=30|Olive oil=5"
+Cottage cheese with peach and granola,BREAKFAST,5,"Cottage cheese, 2% fat=200|Peach=150|Granola=30"
+Banana peanut butter toast,BREAKFAST,5,Whole wheat bread=70|Peanut butter=20|Banana=100
+Tofu scramble on toast,BREAKFAST,15,"Tofu, firm=150|Spinach, raw=50|Tomatoes, raw=80|Olive oil=5|Whole wheat bread=60"
+Buckwheat porridge with milk and apple,BREAKFAST,10,"Buckwheat, cooked=200|Milk, 2% fat=150|Apple=100"
+Avocado and egg toast,BREAKFAST,10,"Multigrain bread=60|Avocado=70|Eggs, hard-boiled=50"
+Granola with yogurt and raspberries,BREAKFAST,3,"Granola=40|Yogurt, plain, whole milk=150|Raspberries=80"
+Quinoa bowl with mango and chia,BREAKFAST,10,"Quinoa, cooked=150|Soy milk, unsweetened=150|Mango=100|Chia seeds=10"
+Ricotta toast with pear,BREAKFAST,5,Multigrain bread=60|Ricotta=60|Pear=120
+Ham and cheese sandwich,BREAKFAST,5,"Rye bread=70|Ham, sliced=40|Cheddar cheese=20|Tomatoes, raw=50"
+Turkey wrap with vegetables,LUNCH,10,"Flour tortilla=70|Turkey breast, roasted=90|Romaine lettuce=30|Tomatoes, raw=60|Cucumber=50|Sour cream=20"
+Tuna and white bean salad,LUNCH,10,"Tuna, canned in water=120|White beans, cooked=120|Cucumber=80|Tomatoes, raw=80|Romaine lettuce=50|Olive oil=10"
+Chickpea quinoa salad,LUNCH,15,"Quinoa, cooked=150|Chickpeas, cooked=120|Cucumber=80|Tomatoes, raw=80|Red bell pepper=50|Olive oil=10"
+Greek salad with feta and bread,LUNCH,10,"Tomatoes, raw=150|Cucumber=120|Green bell pepper=50|Onion, raw=30|Feta cheese=60|Olive oil=10|Whole wheat bread=60"
+Beef burrito bowl,LUNCH,25,"Brown rice, cooked=150|Ground beef 85% lean, cooked=100|Black beans, cooked=100|Sweet corn, boiled=60|Tomatoes, raw=60|Avocado=50"
+Shrimp fried rice,LUNCH,20,"Shrimp, cooked=120|White rice, cooked=200|Green peas, boiled=60|Carrots, boiled=60|Eggs=50|Sesame oil=10|Soy sauce (tamari)=10"
+Chicken couscous with vegetables,LUNCH,25,"Chicken thigh, roasted=120|Couscous, cooked=150|Zucchini, boiled=100|Carrots, boiled=80|Olive oil=10"
+Split pea soup,,40,"Split peas, cooked=250|Carrots, boiled=80|Onion, raw=40|Potatoes, boiled=100|Olive oil=5"
+Mozzarella tomato sandwich,LUNCH,5,"Multigrain bread=80|Mozzarella=60|Tomatoes, raw=80|Pesto=15"
+Hummus vegetable wrap,LUNCH,10,"Flour tortilla=70|Hummus=60|Carrots, raw=60|Cucumber=60|Romaine lettuce=30|Red bell pepper=50"
+Bulgur salad with chicken,LUNCH,15,"Bulgur, cooked=150|Chicken breast, cooked=100|Tomatoes, raw=100|Cucumber=80|Olive oil=10|Lemon=20"
+Baked cod with sweet potato and green beans,DINNER,30,"Cod, baked=150|Sweet potato, baked=200|Green beans, boiled=120|Olive oil=10"
+Trout with quinoa and asparagus,DINNER,25,"Rainbow trout, baked=150|Quinoa, cooked=150|Asparagus, boiled=120|Olive oil=5"
+Turkey with mashed potatoes and carrots,DINNER,35,"Turkey breast, roasted=150|Mashed potatoes with milk=200|Carrots, boiled=100"
+Sirloin steak with baked potato and salad,DINNER,30,"Beef sirloin steak, broiled=150|Potatoes, baked with skin=200|Romaine lettuce=60|Tomatoes, raw=80|Olive oil=10"
+Lentil and spinach curry with rice,DINNER,35,"Lentils, cooked=200|White rice, cooked=150|Spinach, boiled=100|Crushed tomatoes, canned=100|Onion, raw=50|Sunflower oil=10"
+Chickpea vegetable stew,,40,"Chickpeas, cooked=200|Crushed tomatoes, canned=150|Zucchini, boiled=100|Eggplant, boiled=100|Onion, raw=50|Olive oil=10"
+Whole-wheat pasta with vegetables,DINNER,25,"Whole-wheat pasta, cooked=220|Marinara sauce=150|Zucchini, boiled=100|Mushrooms, boiled=80|Parmesan, grated=15"
+Tempeh with brown rice and broccoli,DINNER,25,"Tempeh=120|Brown rice, cooked=180|Broccoli, boiled=150|Soy sauce (tamari)=10|Sesame oil=5"
+Chicken with millet and vegetables,DINNER,30,"Chicken breast, cooked=150|Millet, cooked=180|Mixed vegetables=150|Olive oil=10"
+Mackerel with potatoes and beets,DINNER,30,"Mackerel, baked=120|Potatoes, boiled=200|Beets, boiled=120|Olive oil=5"
+Pork tenderloin with barley and green beans,DINNER,35,"Pork tenderloin, roasted=150|Pearl barley, cooked=180|Green beans, boiled=120|Olive oil=5"
+Shrimp pasta with tomato sauce,DINNER,20,"Pasta, cooked=200|Shrimp, cooked=120|Marinara sauce=120|Olive oil=10|Garlic=5"
+Tilapia with rice and peas,DINNER,25,"Tilapia, baked=150|White rice, cooked=180|Green peas, boiled=100|Butter, unsalted=10"
+Buckwheat with mushrooms,DINNER,25,"Buckwheat, cooked=220|Mushrooms, boiled=150|Onion, raw=50|Sour cream=40|Sunflower oil=5"
+Bean chili,DINNER,40,"Kidney beans, cooked=200|Crushed tomatoes, canned=200|Red bell pepper=80|Sweet corn, boiled=60|Onion, raw=50|Olive oil=10"
+Apple with peanut butter,SNACK,2,Apple=150|Peanut butter=20
+Hummus with carrot sticks,SNACK,3,"Hummus=60|Carrots, raw=100"
+Fruit salad,SNACK,5,Orange=100|Kiwi=80|Grapes=80|Pineapple=80
+Edamame,SNACK,5,Edamame=150
+Raisins with cashews and pumpkin seeds,SNACK,1,Raisins=25|Cashews=15|Pumpkin seeds=15
+Hard-boiled eggs with cucumber,SNACK,12,"Eggs, hard-boiled=100|Cucumber=80"

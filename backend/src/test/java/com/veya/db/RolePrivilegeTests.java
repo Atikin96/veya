@@ -81,8 +81,10 @@ class RolePrivilegeTests extends DatabaseTestSupport {
                         "equipment",
                         "exercise",
                         "exercise_equipment",
+                        "exercise_source",
                         "food_item",
                         "food_item_ingredient",
+                        "food_item_source",
                         "goal_type",
                         "ingredient",
                         "meal",
@@ -174,13 +176,13 @@ class RolePrivilegeTests extends DatabaseTestSupport {
         assertThat(readonly.queryForObject("SELECT count(*) FROM meal_slot", Integer.class))
                 .isEqualTo(4);
         assertThat(readonly.queryForObject("SELECT count(*) FROM v_meal_nutrition", Integer.class))
-                .isEqualTo(12);
+                .isEqualTo(56);
         List<String> masked = readonly.queryForList("SELECT email_masked FROM v_app_user_masked", String.class);
         assertThat(masked).isNotEmpty().doesNotContain(email).allSatisfy(m -> assertThat(m)
                 .contains("***@"));
         assertThat(readonly.queryForObject(
                         "SELECT count(*) FROM flyway_schema_history WHERE version IS NOT NULL", Integer.class))
-                .isEqualTo(11);
+                .isEqualTo(12);
     }
 
     @Test
