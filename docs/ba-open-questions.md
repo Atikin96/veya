@@ -26,7 +26,7 @@ Status values: `OPEN` · `AGREED` · `BA UPDATED` (fixed in the BA, entry kept f
 | Q11 | PostgreSQL 17 (project) vs reference [23] (PostgreSQL 18 docs) | Keep PostgreSQL 17 | AGREED |
 | Q12 | Meaning of EDIT in US-18 | (b): per change APPLY/SKIP; applied items may be edited (same-slot meal, portion 25–200 %, exercise, duration, time), re-validated against hard constraints | AGREED |
 | Q13 | How adulthood is confirmed at registration (Q8 mechanism) | Explicit "I am at least 18" confirmation stored as `adult_confirmed_at`; no birth date | AGREED |
-| Q14 | A meal marked eaten without any diary entry: deviation from 0 kcal or "eaten as planned"? | — | OPEN |
+| Q14 | A meal marked eaten without any diary entry: deviation from 0 kcal or "eaten as planned"? | — | AGREED — missing nutrition is unknown, not 0 kcal (2026-12-15) |
 
 ---
 
@@ -206,8 +206,21 @@ Status values: `OPEN` · `AGREED` · `BA UPDATED` (fixed in the BA, entry kept f
 - **Options:** (a) keep: confirmation without logged food means 0 kcal; the client should ask for the food first;
   (b) no linked entries = eaten as planned (actual = planned, no deviation); (c) the client creates a diary entry with
   the planned values when the user confirms a meal without one (US-07 / NFR-07 "recent meal in <= 3 actions").
-- **Decision:** **OPEN** — to be agreed with the BA authors. Nothing is changed until then; the E2E tests log the food
-  before confirming the meal and do not depend on either interpretation.
+- **Decision:** **AGREED — "missing nutrition data is UNKNOWN, not ZERO"** (none of options a–c as written).
+  **Date:** 2026-12-15.
+  - A planned meal may be confirmed as eaten (COMPLETED) without a diary entry. No KCAL_DIFFERENCE deviation is
+    derived from the missing entry, and no diary entry is created for it (nothing is invented).
+  - The client shows that the meal's nutrition was not recorded and offers to log it.
+  - Entries can be linked to the confirmed meal later; from the first linked entry on, the sum of the entries is
+    compared with the plan as before (US-15 rule 1, 200 kcal), also after a later plan version (entries are counted
+    per logical item). An entry of 0 kcal is a recorded value and is evaluated.
+  - SKIPPED/MISSED and constraint deviations are unchanged; recovery still uses confirmed diary facts only, so an
+    unrecorded meal contributes nothing to "consumed".
+  - Implemented in V13 (`evaluate_meal_deviation`), tests `UnrecordedMealNutritionTests`,
+    `PlanningApiTests.confirmWithoutDiaryEntry`.
+  - Known consequence: the deviation is evaluated after each entry, so when a confirmed meal is logged in several
+    entries, an entry that alone crosses the 200 kcal threshold records the deviation before the remaining entries
+    are added. Logging before confirming avoids this (the UI offers "Log what I ate" first).
 
 ---
 

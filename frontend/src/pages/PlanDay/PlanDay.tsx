@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Dumbbell, RefreshCw, Utensils } from "lucide-react";
 import { planApi } from "../../api/plan.api";
+import { nutritionApi } from "../../api/nutrition.api";
 import { errorMessage, toApiError } from "../../api/errors";
 import { SLOT_LABELS, type Plan, type PlanItem } from "../../api/types";
 import { formatLongDate, shortTime, todayIso } from "../../utils/date";
@@ -11,6 +12,7 @@ import { CHANGE_REASONS, STATUS_LABELS } from "../../utils/plan-labels";
 /**
  * The active plan version of a day (US-09/US-12), its items and statuses (US-13/US-14), replacements (US-10/US-14)
  * and the recovery entry point (US-15). Completed items are frozen; only PLANNED items offer actions.
+ * Q14: a meal confirmed without diary entries shows "nutrition not recorded" (unknown, not 0 kcal) and a way to log it.
  */
 function PlanDay() {
   const [params, setParams] = useSearchParams();
@@ -21,9 +23,24 @@ function PlanDay() {
   const [notice, setNotice] = useState("");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  /** kcal of the diary entries linked to each planned meal (by itemKey); null when the diary could not be loaded. */
+  const [recorded, setRecorded] = useState<Map<string, number> | null>(null);
 
   useEffect(() => {
     let active = true;
+    nutritionApi
+      .getFoodEntries(date)
+      .then((entries) => {
+        if (!active) return;
+        const byItem = new Map<string, number>();
+        for (const e of entries) {
+          if (e.planItemKey) byItem.set(e.planItemKey, (byItem.get(e.planItemKey) ?? 0) + e.kcal);
+        }
+        setRecorded(byItem);
+      })
+      .catch(() => {
+        if (active) setRecorded(null);
+      });
     planApi
       .getPlanByDate(date)
       .then((p) => {
@@ -55,10 +72,14 @@ function PlanDay() {
     try {
       const result = await planApi.recordStatus(plan.planId, item.itemKey, { status });
       const deviation = result.newDeviations.find((d) => d.type === "KCAL_DIFFERENCE");
+      const unrecorded =
+        status === "COMPLETED" && item.itemType === "MEAL" && recorded !== null && !recorded.has(item.itemKey);
       setNotice(
         deviation?.kcalDifference != null
           ? `Recorded. Your diary differs from the plan by ${Math.round(deviation.kcalDifference)} kcal.`
-          : "Status recorded.",
+          : unrecorded
+            ? "Recorded as eaten. Nutrition was not logged for this meal - log what you ate to compare it with the plan."
+            : "Status recorded.",
       );
       setReloads((n) => n + 1);
     } catch (e) {
@@ -164,6 +185,21 @@ function PlanDay() {
                 </div>
                 <span className="pd-status">{STATUS_LABELS[item.status]}</span>
 
+                {item.itemType === "MEAL" && item.status === "COMPLETED" && recorded !== null && (
+                  <div className="pd-actions">
+                    {recorded.has(item.itemKey) ? (
+                      <span className="pd-item-detail">
+                        Logged: {Math.round(recorded.get(item.itemKey) ?? 0)} kcal
+                      </span>
+                    ) : (
+                      <span className="pd-item-detail">Nutrition not recorded</span>
+                    )}
+                    <Link to={`/nutrition?date=${date}&itemKey=${item.itemKey}`}>
+                      {recorded.has(item.itemKey) ? "Log more" : "Log what I ate"}
+                    </Link>
+                  </div>
+                )}
+
                 {item.status === "PLANNED" && (
                   <div className="pd-actions">
                     <Link to={`/plan/${plan.planId}/items/${item.itemKey}/replace`}>
@@ -214,7 +250,9 @@ function PlanDay() {
 
           <p className="pd-note">
             "Confirm eaten" compares the diary entries you linked to this meal with the plan. A
-            difference of 200 kcal or more, or a skipped or missed item, makes recovery available.
+            difference of 200 kcal or more, or a skipped or missed item, makes recovery available. A
+            meal confirmed without diary entries counts as "nutrition not recorded", not as 0 kcal; you
+            can log it later.
           </p>
         </>
       )}

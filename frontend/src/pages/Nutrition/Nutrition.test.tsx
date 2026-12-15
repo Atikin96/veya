@@ -6,7 +6,7 @@ import Nutrition from "./Nutrition";
 import { nutritionApi } from "../../api/nutrition.api";
 import { planApi } from "../../api/plan.api";
 import { ApiError } from "../../api/errors";
-import { DINNER_KEY, PLAN_ID, plan } from "../../test/fixtures";
+import { DINNER_KEY, PLAN_ID, mealItem, plan } from "../../test/fixtures";
 import type { FoodEntry, NutritionSummary } from "../../api/types";
 
 vi.mock("../../api/nutrition.api", () => ({
@@ -165,6 +165,30 @@ describe("Nutrition (US-05 to US-08)", () => {
     expect(await screen.findByRole("link", { name: /review plan adjustment/i })).toHaveAttribute(
       "href",
       `/recovery/${PLAN_ID}`,
+    );
+  });
+
+  it("Q14: logs food for a meal already confirmed as eaten (nutrition recorded later)", async () => {
+    const user = userEvent.setup();
+    const eaten = plan({ items: [mealItem({ status: "COMPLETED" })] });
+    vi.mocked(planApi.getPlanByDate).mockResolvedValue(eaten);
+    vi.mocked(nutritionApi.createFoodEntry).mockResolvedValue({
+      entry: entry({ planItemKey: DINNER_KEY }),
+      recoveryRequired: false,
+    });
+    renderPage(`/nutrition?date=2026-12-09&itemKey=${DINNER_KEY}`);
+
+    const link = await screen.findByLabelText("Planned meal");
+    expect(link).toHaveValue(DINNER_KEY);
+    expect(screen.getByRole("option", { name: /Pork with potatoes .* · eaten/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Manual entry" }));
+    await user.type(screen.getByLabelText("Food or meal name"), "Pork with potatoes");
+    await user.type(screen.getByLabelText("Calories per 100 g"), "150");
+    await user.click(screen.getByRole("button", { name: "Add to diary" }));
+
+    expect(nutritionApi.createFoodEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ planItemKey: DINNER_KEY }),
     );
   });
 

@@ -1817,8 +1817,10 @@ Response 401
 | Pagination / idempotency / notes | Not idempotent - each call creates an entry. Saved-meal reuse has its own endpoint. |
 
 Stores the values the user confirmed (catalogue item or manual entry). Optionally linked to a planned MEAL
-of the active plan version of the same date (`planItemKey`). The response tells whether the day now needs
-recovery (the deviation is evaluated when the planned meal is confirmed, see the item status endpoint).
+of the active plan version of the same date (`planItemKey`), also one already confirmed as eaten. The
+response tells whether the day now needs recovery: the deviation is evaluated when the planned meal is
+confirmed (see the item status endpoint) and again when entries of a confirmed meal are added or corrected
+(Q14: until the first entry is linked, a confirmed meal's nutrition is unknown, not 0 kcal).
 
 **Request body** (required) — `FoodEntryRequest`
 
@@ -4039,6 +4041,8 @@ Records what happened to a planned item of the active version: a MEAL can be COM
 linked diary entries are compared with the plan, 200 kcal rule), SKIPPED or MISSED; a WORKOUT can be
 MISSED here (completed/skipped/changed workouts are recorded with `POST /api/v1/activity-entries`).
 SKIPPED/MISSED or a deviation >= 200 kcal sets `recoveryRequired`. A status can be recorded only once.
+Q14: a meal confirmed without any linked diary entry has unknown nutrition (not 0 kcal) and raises no kcal
+deviation; entries linked later are compared with the plan then (see `POST /api/v1/food-entries`).
 
 **Parameters**
 

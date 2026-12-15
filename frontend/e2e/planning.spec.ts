@@ -193,3 +193,57 @@ test("US-13/US-15: item statuses are recorded once; a missed workout requires re
   expect(again.status()).toBe(409);
   expect((await again.json()).code).toBe("STATUS_ALREADY_RECORDED");
 });
+
+test("Q14: a meal confirmed without a diary entry is 'not recorded', not 0 kcal; logging it later is evaluated", async ({
+  page,
+  request,
+}) => {
+  const account = await createAccount(request);
+  await saveProfile(request, account);
+  const meals: { mealId: number; name: string }[] = await call(request, account, "GET", "/meals?limit=100", 200);
+  const created: Plan = await call(request, account, "POST", "/plans", 201, {
+    date,
+    items: [
+      {
+        itemType: "MEAL",
+        mealSlot: "BREAKFAST",
+        plannedTime: "08:00",
+        mealId: meals.find((m) => m.name === "Oatmeal with banana")!.mealId,
+      },
+    ],
+  });
+  const breakfast = created.items[0];
+  await signIn(page, account);
+  await page.goto(`/plan?date=${date}`);
+
+  await row(page, "Oatmeal with banana").getByRole("button", { name: "Confirm eaten" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Nutrition was not logged" })).toBeVisible();
+  await expect(row(page, "Oatmeal with banana").locator(".pd-status")).toHaveText("Completed");
+  await expect(row(page, "Oatmeal with banana")).toContainText("Nutrition not recorded");
+  // no deviation from a missing entry: recovery is not offered
+  await expect(page.getByRole("link", { name: "Review recovery" })).toHaveCount(0);
+  await page.reload();
+  await expect(row(page, "Oatmeal with banana")).toContainText("Nutrition not recorded");
+  expect((await storedPlan(request, account)).recoveryRequired).toBe(false);
+  expect(await call(request, account, "GET", `/food-entries?date=${date}`, 200)).toEqual([]);
+
+  // logging it later: the entry links to the confirmed meal and is compared with the plan
+  await row(page, "Oatmeal with banana").getByRole("link", { name: "Log what I ate" }).click();
+  await expect(page.getByLabel("Planned meal")).toHaveValue(breakfast.itemKey);
+  await page.getByRole("button", { name: "Manual entry" }).click();
+  await page.getByLabel("Food or meal name").fill("Big oatmeal bowl");
+  await page.getByLabel("Calories per 100 g").fill("270");
+  await page.getByLabel("Amount (g)").fill("250");
+  await page.getByRole("button", { name: "Add to diary" }).click();
+  await expect(page.locator(".nt-entry").filter({ hasText: "Big oatmeal bowl" })).toContainText("675 kcal");
+  await expect(page.getByRole("link", { name: /review plan adjustment/i })).toBeVisible();
+
+  await page.goto(`/plan?date=${date}`);
+  await expect(row(page, "Oatmeal with banana")).toContainText("Logged: 675 kcal");
+  await expect(page.getByRole("link", { name: "Review recovery" })).toBeVisible();
+  const plan = await storedPlan(request, account);
+  const deviations = await call(request, account, "GET", `/plans/${plan.planId}/deviations`, 200);
+  expect(deviations).toHaveLength(1);
+  expect(deviations[0]).toMatchObject({ type: "KCAL_DIFFERENCE", itemKey: breakfast.itemKey });
+  expect(deviations[0].kcalDifference).toBeCloseTo(675 - breakfast.plannedKcal!, 1);
+});

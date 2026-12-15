@@ -14,7 +14,7 @@ test("US-02: profile, targets and permanent exclusions are saved and survive a r
   await page.getByLabel("Protein").fill("120");
   await page.getByLabel("Fat").fill("55");
   await page.getByLabel("Carbs").fill("180");
-  await page.getByRole("group", { name: "Permanent food exclusions" }).getByLabel("Fish").check();
+  await page.getByRole("group", { name: "Permanent food exclusions" }).getByLabel("Fish", { exact: true }).check();
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByRole("status").filter({ hasText: /saved/i })).toBeVisible();
 
@@ -32,7 +32,7 @@ test("US-02: profile, targets and permanent exclusions are saved and survive a r
   await expect(page.getByLabel("My goal")).toHaveValue("LOSE_WEIGHT");
   await expect(page.getByLabel("Daily energy target")).toHaveValue("1750");
   await expect(page.getByLabel("Protein")).toHaveValue("120");
-  await expect(page.getByRole("group", { name: "Permanent food exclusions" }).getByLabel("Fish")).toBeChecked();
+  await expect(page.getByRole("group", { name: "Permanent food exclusions" }).getByLabel("Fish", { exact: true })).toBeChecked();
 });
 
 test("US-02: an invalid target is rejected with a message and the entered values are kept", async ({

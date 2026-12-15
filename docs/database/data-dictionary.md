@@ -3,7 +3,7 @@
 > Generated from the PostgreSQL 17 catalog of schema `veya` by `infra/postgres/scripts/data_dictionary.sql`.
 > Descriptions are the `COMMENT ON` texts from the Flyway migrations. Do not edit by hand - regenerate.
 
-Schema version: **V12** (Flyway). Tables: **33**, views: **7**, routines: **26**, triggers: **27**.
+Schema version: **V13** (Flyway). Tables: **33**, views: **7**, routines: **26**, triggers: **27**.
 
 Conventions: `uuid` keys for user-owned records (not guessable), identity `bigint`/`smallint` keys for catalogue
 rows, natural code keys for reference vocabularies; `timestamptz` for instants, `date`/`time` for local plan
@@ -1052,7 +1052,7 @@ Columns: `proposal_id` (uuid), `daily_plan_id` (uuid), `user_id` (uuid), `plan_d
 | `deviation_event_after_insert()` | function | DEFINER | Trigger function (see triggers below). |
 | `deviation_event_before_insert()` | function | INVOKER | Trigger function (see triggers below). |
 | `deviation_event_guard()` | function | INVOKER | Trigger function (see triggers below). |
-| `evaluate_meal_deviation(p_plan_item_id uuid)` | function | DEFINER | US-15 rule 1: records a KCAL_DIFFERENCE deviation for a completed meal when the confirmed kcal differ from the plan by >= threshold. |
+| `evaluate_meal_deviation(p_plan_item_id uuid)` | function | DEFINER | US-15 rule 1 with Q14: records a KCAL_DIFFERENCE deviation for a completed meal when the sum of the diary entries linked to the item (any plan version) differs from the plan by >= threshold; a completed meal without linked entries has unknown nutrition and records nothing. |
 | `export_user_data(p_user_id uuid)` | function | INVOKER | LEG-4 / Q6: minimal JSON export of one user's own records (no password hash). NULL if the user does not exist. |
 | `food_entry_after_change()` | function | DEFINER | Trigger function (see triggers below). |
 | `food_entry_guard()` | function | INVOKER | Trigger function (see triggers below). |

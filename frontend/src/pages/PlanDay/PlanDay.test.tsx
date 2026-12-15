@@ -4,12 +4,37 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import PlanDay from "./PlanDay";
 import { planApi } from "../../api/plan.api";
+import { nutritionApi } from "../../api/nutrition.api";
+import type { FoodEntry } from "../../api/types";
 import { ApiError } from "../../api/errors";
 import { DINNER_KEY, PLAN_ID, mealItem, plan, workoutItem } from "../../test/fixtures";
 
 vi.mock("../../api/plan.api", () => ({
   planApi: { getPlanByDate: vi.fn(), recordStatus: vi.fn() },
 }));
+vi.mock("../../api/nutrition.api", () => ({
+  nutritionApi: { getFoodEntries: vi.fn().mockResolvedValue([]) },
+}));
+
+function entry(kcal: number, planItemKey: string | null = DINNER_KEY): FoodEntry {
+  return {
+    entryId: crypto.randomUUID(),
+    date: "2026-12-09",
+    mealSlot: "DINNER",
+    inputSource: "MANUAL",
+    foodId: null,
+    savedMealId: null,
+    planItemKey,
+    foodName: "Logged food",
+    portionG: 100,
+    kcal,
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 0,
+    createdAt: "2026-12-09T19:00:00Z",
+    updatedAt: "2026-12-09T19:00:00Z",
+  };
+}
 
 function renderPage() {
   render(
@@ -68,5 +93,46 @@ describe("PlanDay (US-09, US-10, US-13, US-14, US-15)", () => {
       "href",
       `/recovery/${PLAN_ID}`,
     );
+  });
+  it("Q14: a meal confirmed without diary entries shows 'nutrition not recorded' and a log link", async () => {
+    vi.mocked(nutritionApi.getFoodEntries).mockResolvedValue([entry(300, null)]);
+    vi.mocked(planApi.getPlanByDate).mockResolvedValue(plan({ items: [mealItem({ status: "COMPLETED" })] }));
+    renderPage();
+
+    expect(await screen.findByText("Nutrition not recorded")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log what I ate" })).toHaveAttribute(
+      "href",
+      `/nutrition?date=2026-12-09&itemKey=${DINNER_KEY}`,
+    );
+  });
+
+  it("Q14: a confirmed meal with linked entries shows the recorded kcal, including a real 0 kcal", async () => {
+    vi.mocked(nutritionApi.getFoodEntries).mockResolvedValue([entry(0), entry(0)]);
+    vi.mocked(planApi.getPlanByDate).mockResolvedValue(plan({ items: [mealItem({ status: "COMPLETED" })] }));
+    renderPage();
+
+    expect(await screen.findByText("Logged: 0 kcal")).toBeInTheDocument();
+    expect(screen.queryByText("Nutrition not recorded")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log more" })).toBeInTheDocument();
+  });
+
+  it("Q14: confirming a meal without entries explains that nutrition was not logged", async () => {
+    const user = userEvent.setup();
+    vi.mocked(nutritionApi.getFoodEntries).mockResolvedValue([]);
+    vi.mocked(planApi.getPlanByDate)
+      .mockResolvedValueOnce(plan({ items: [mealItem()] }))
+      .mockResolvedValueOnce(plan({ items: [mealItem({ status: "COMPLETED" })] }));
+    vi.mocked(planApi.recordStatus).mockResolvedValue({
+      planId: PLAN_ID,
+      item: mealItem({ status: "COMPLETED" }),
+      recoveryRequired: false,
+      newDeviations: [],
+    });
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Confirm eaten" }));
+
+    expect(await screen.findByText(/Nutrition was not logged for this meal/)).toBeInTheDocument();
+    expect(await screen.findByText("Nutrition not recorded")).toBeInTheDocument();
   });
 });

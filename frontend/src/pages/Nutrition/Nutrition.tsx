@@ -186,7 +186,9 @@ function Nutrition() {
   }, [amount, tab, selectedFood, manualKcal, manualProtein, manualFat, manualCarbs]);
 
   const plannedMeals = (plan?.items ?? []).filter((i) => i.itemType === "MEAL");
-  const linkable = plannedMeals.filter((i) => i.status === "PLANNED" && i.mealSlot === mealSlot);
+  // Q14: a meal already confirmed as eaten can still receive its diary entries (nutrition recorded later).
+  const canLink = (i: { status: string }) => i.status === "PLANNED" || i.status === "COMPLETED";
+  const linkable = plannedMeals.filter((i) => canLink(i) && i.mealSlot === mealSlot);
   const effectiveLink = linkable.some((i) => i.itemKey === linkKey) ? linkKey : "";
 
   const afterChange = (result: { recoveryRequired: boolean | null }, message: string) => {
@@ -452,7 +454,7 @@ function Nutrition() {
               className="nt-link"
               onClick={() => {
                 setMealSlot(slot);
-                if (planned?.status === "PLANNED") setLinkKey(planned.itemKey);
+                if (planned && canLink(planned)) setLinkKey(planned.itemKey);
               }}
               type="button"
             >
@@ -721,6 +723,7 @@ function Nutrition() {
                   {linkable.map((i) => (
                     <option key={i.itemKey} value={i.itemKey}>
                       {i.meal?.name} ({formatNumber(i.plannedKcal ?? 0)} kcal)
+                      {i.status === "COMPLETED" ? " · eaten" : ""}
                     </option>
                   ))}
                 </select>

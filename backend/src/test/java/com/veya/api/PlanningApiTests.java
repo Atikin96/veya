@@ -465,6 +465,48 @@ class PlanningApiTests extends ApiTestSupport {
     }
 
     @Test
+    @DisplayName("Q14: confirming a meal without a diary entry raises no deviation; a late entry is evaluated normally")
+    void confirmWithoutDiaryEntry() {
+        TestUser user = newUser("q14");
+        JsonNode plan = createAnnaPlan(user, "2026-11-16");
+        String planId = plan.get("planId").asString();
+        String lunch = itemKey(plan, "LUNCH");
+        double lunchKcal = plan.get("items").get(1).get("plannedKcal").asDouble();
+
+        JsonNode confirmed = expect(
+                        200, "POST", STATUS, path(STATUS, planId, lunch), user.token(), Map.of("status", "COMPLETED"))
+                .json();
+        assertThat(confirmed.get("item").get("status").asString()).isEqualTo("COMPLETED");
+        assertThat(confirmed.get("newDeviations").size()).isZero();
+        assertThat(confirmed.get("recoveryRequired").asBoolean()).isFalse();
+        // no diary entry is invented, and the day's actual intake stays 0 (nothing recorded)
+        assertThat(expect(200, "GET", "/api/v1/food-entries?date=2026-11-16", user.token(), null)
+                        .json()
+                        .size())
+                .isZero();
+
+        // the late entry may still be linked to the completed meal; it is compared with the plan as usual
+        Map<String, Object> late = NutritionApiTests.manual(
+                "2026-11-16", "LUNCH", "Office pizza", 330, Math.round((lunchKcal + 250) * 10) / 10.0);
+        late.put("planItemKey", lunch);
+        JsonNode created =
+                expect(201, "POST", "/api/v1/food-entries", user.token(), late).json();
+        assertThat(created.get("entry").get("planItemKey").asString()).isEqualTo(lunch);
+        assertThat(created.get("recoveryRequired").asBoolean()).isTrue();
+        JsonNode open = expect(
+                        200,
+                        "GET",
+                        "/api/v1/plans/{planId}/deviations",
+                        "/api/v1/plans/" + planId + "/deviations",
+                        user.token(),
+                        null)
+                .json();
+        assertThat(open.size()).isOne();
+        assertThat(open.get(0).get("type").asString()).isEqualTo("KCAL_DIFFERENCE");
+        assertThat(open.get(0).get("kcalDifference").asDouble()).isEqualTo(250.0);
+    }
+
+    @Test
     @DisplayName(
             "US-20/Q10: the day summary shows the active version, planned vs actual nutrition and activity; no plan -> plan null")
     void daySummary() {
