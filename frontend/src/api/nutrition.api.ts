@@ -3,8 +3,10 @@ import type { Body, MealSlot, Res } from "./types";
 
 /** Food catalogue, diary, totals and saved meals (US-05 to US-08). */
 export const nutritionApi = {
-  searchFoods: async (q: string, limit = 10): Promise<Res<"/api/v1/foods", "get", 200>> =>
-    (await apiClient.get("/api/v1/foods", { params: { q, limit } })).data,
+  /** Local catalogue; with `external` also the food provider (only on an explicit user action - US-05). */
+  searchFoods: async (q: string, limit = 10, external = false): Promise<Res<"/api/v1/foods", "get", 200>> =>
+    (await apiClient.get("/api/v1/foods", { params: external ? { q, limit, external: true } : { q, limit } }))
+      .data,
 
   listMeals: async (
     params: { mealSlot?: MealSlot; q?: string } = {},

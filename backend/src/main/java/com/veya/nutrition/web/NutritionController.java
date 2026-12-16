@@ -55,6 +55,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class NutritionController {
 
+    static final String USDA_ATTRIBUTION = "USDA FoodData Central (SR Legacy), public domain (CC0)";
+
     private final CatalogRepository catalog;
     private final FoodSearchService foodSearch;
     private final FoodDiaryService diary;
@@ -79,8 +81,9 @@ public class NutritionController {
     public FoodSearchResult searchFoods(
             CurrentUser user,
             @RequestParam(name = "q") @Size(min = 2, max = 100) String q,
-            @RequestParam(name = "limit", defaultValue = "20") @Min(1) @Max(50) int limit) {
-        FoodSearchService.Result result = foodSearch.search(q.trim(), limit);
+            @RequestParam(name = "limit", defaultValue = "20") @Min(1) @Max(50) int limit,
+            @RequestParam(name = "external", defaultValue = "false") boolean external) {
+        FoodSearchService.Result result = foodSearch.search(q.trim(), limit, external);
         List<FoodItem> items = result.items().stream()
                 .map(f -> new FoodItem(
                         f.foodId(),
@@ -90,9 +93,17 @@ public class NutritionController {
                         f.proteinPer100g(),
                         f.fatPer100g(),
                         f.carbsPer100g(),
-                        "PROVIDER".equals(f.source()) ? result.attribution() : null))
+                        attribution(f, result.attribution())))
                 .toList();
         return new FoodSearchResult(result.providerStatus(), items);
+    }
+
+    /** Licence credit per item (LEG-7): provider products and USDA-sourced catalogue foods; null otherwise. */
+    static String attribution(CatalogRepository.FoodRow f, String providerAttribution) {
+        if ("PROVIDER".equals(f.source())) {
+            return providerAttribution;
+        }
+        return "USDA_FDC_SR_LEGACY".equals(f.dataset()) ? USDA_ATTRIBUTION : null;
     }
 
     /** operationId listMeals (US-09): candidate meals without the caller's permanent exclusions. */

@@ -32,6 +32,23 @@ public interface FoodProvider {
         }
     }
 
+    /**
+     * The provider asked us to slow down (HTTP 429/503) or the local request budget is used up; no request was sent
+     * or the answer was refused. {@code retryAfter} is how long the adapter will not call the provider.
+     */
+    class ProviderRateLimitedException extends ProviderUnavailableException {
+        private final transient java.time.Duration retryAfter;
+
+        public ProviderRateLimitedException(String message, java.time.Duration retryAfter) {
+            super(message, null);
+            this.retryAfter = retryAfter;
+        }
+
+        public java.time.Duration retryAfter() {
+            return retryAfter;
+        }
+    }
+
     class ProviderTimeoutException extends RuntimeException {
         public ProviderTimeoutException(String message, Throwable cause) {
             super(message, cause);

@@ -1,0 +1,25 @@
+# CI E2E only (job "5 · E2E"): the API's Open Food Facts adapter talks to a deterministic local stub instead of the
+# public service (no network dependency, no load on OFF). Never used for staging or production.
+# Paths are relative to infra/ (the directory of the first compose file).
+#   docker compose -f infra/docker-compose.yml -f infra/e2e/compose.off-stub.yml --profile app up -d
+services:
+  off-stub:
+    image: python:3.12-alpine
+    profiles: [app]
+    command: ["python3", "/stub/off_stub.py", "8090"]
+    volumes:
+      - ./e2e/off_stub.py:/stub/off_stub.py:ro
+      - ./e2e/off_stub_products.json:/stub/off_stub_products.json:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  api:
+    depends_on:
+      off-stub:
+        condition: service_healthy
+    environment:
+      VEYA_FOOD_PROVIDER_ENABLED: "true"
+      VEYA_FOOD_PROVIDER_URL: http://off-stub:8090
+      VEYA_FOOD_PROVIDER_CONTACT: e2e-tests

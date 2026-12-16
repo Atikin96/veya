@@ -57,6 +57,13 @@ veya:
     enabled: ${VEYA_FOOD_PROVIDER_ENABLED:false}
     base-url: ${VEYA_FOOD_PROVIDER_URL:https://world.openfoodfacts.org}
     timeout: ${VEYA_FOOD_PROVIDER_TIMEOUT:PT2S}
+    # Contact in the User-Agent "VEYA/1.0 (<contact>)" requested by Open Food Facts; set it when enabling the provider.
+    contact: ${VEYA_FOOD_PROVIDER_CONTACT:}
+    # Below the provider's 10 search requests/min per IP; requests over the budget are not sent.
+    max-requests-per-minute: ${VEYA_FOOD_PROVIDER_MAX_REQUESTS_PER_MINUTE:8}
+    # Answers per query are reused for this time (bounded LRU) instead of asking the provider again.
+    cache-ttl: ${VEYA_FOOD_PROVIDER_CACHE_TTL:PT24H}
+    cache-size: ${VEYA_FOOD_PROVIDER_CACHE_SIZE:500}
   planning:
     # US-09 "configured acceptable target range" of a suggested menu, +/- percent of the energy target (AQ-14).
     target-tolerance-pct: ${VEYA_PLAN_TARGET_TOLERANCE_PCT:20}

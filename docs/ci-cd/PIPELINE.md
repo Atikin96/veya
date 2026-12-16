@@ -149,8 +149,10 @@ contains a test and coverage table; the job fails if fewer than 250 tests ran (g
 **`e2e` — “5 · E2E: Playwright browser suite + NFR-01/NFR-02 benchmark”** (added in P2, parallel to staging):
 
 1. Loads the same image from stage 4; `infra/generate-env.sh` creates random secrets for this run only.
-2. `docker compose -f infra/docker-compose.yml --profile app up -d --no-build` with `VEYA_API_IMAGE=veya-api:candidate`:
-   an isolated PostgreSQL 17 and the API, both bound to `127.0.0.1` on the runner (Flyway V1–V11 run on start-up).
+2. `docker compose -f infra/docker-compose.yml -f infra/e2e/compose.off-stub.yml --profile app up -d --no-build` with
+   `VEYA_API_IMAGE=veya-api:candidate`: an isolated PostgreSQL 17 and the API, both bound to `127.0.0.1` on the runner
+   (Flyway V1–V13 run on start-up), plus a deterministic Open Food Facts stub (`infra/e2e/off_stub.py`, invented
+   "E2E ..." products) that the API's provider adapter is pointed at - CI never calls the public OFF service.
    `VEYA_CORS_ALLOWED_ORIGINS=http://localhost:4173` allows only the local preview server.
 3. `npm ci`, `npx playwright install --with-deps chromium`, production build with `VITE_API_URL=http://localhost:8080`.
 4. Waits for `/actuator/health/readiness` = `UP`, then runs the whole Playwright suite against the production build

@@ -1507,13 +1507,16 @@ Response 401
 | Contract source | PROPOSED |
 | Authentication | JWT bearer token |
 | Authorization / ownership | Authenticated user; catalogue data is not personal. |
-| Pagination / idempotency / notes | Provider: Open Food Facts adapter (2 s timeout), disabled by default - enable with VEYA_FOOD_PROVIDER_ENABLED=true (AQ-7: provider choice open). Provider products are cached in the local catalogue (source PROVIDER, attribution set). Fallback as described above, verified against a stub provider in the tests; without a configured provider the result is local only with providerStatus UNAVAILABLE. Sorted by relevance (names starting with the text first, then name). `limit` 1-50, default 20; no pagination (bounded result). |
+| Pagination / idempotency / notes | Provider: Open Food Facts adapter (2 s timeout), disabled by default - enable with VEYA_FOOD_PROVIDER_ENABLED=true (AQ-7: provider choice open). At most 8 provider requests per minute (OFF allows 10 searches/min per IP); HTTP 429/503 from the provider stops requests for Retry-After (default 60 s). Answers are reused per query for 24 h. Provider products are cached in the local catalogue (source PROVIDER, unique per barcode, attribution set). Fallback as described above, verified against a stub provider in the tests; without a configured provider the result is local only with providerStatus DISABLED. Sorted by relevance (names starting with the text first, then name); provider products follow the local matches. `limit` 1-50, default 20; no pagination (bounded result). |
 | Open questions | AQ-7 provider fallback behaviour |
 
-Case-insensitive substring search over the local catalogue and the external food provider, normalized to
-calories and macros per 100 g with the source (US-05). If the provider fails but local results exist, the
-response is 200 with `providerStatus = UNAVAILABLE` (R1 fallback, PROPOSED). If the provider times out and
-there are no local results, 504 with `manualEntryAllowed = true` (US-05, US-31).
+Case-insensitive substring search over the local catalogue and, when `external=true`, the external food
+provider, normalized to calories and macros per 100 g with the source (US-05). The local catalogue is
+searched on every call (suitable for search as you type); the provider only on an explicit request, so a
+client never sends one provider request per keystroke. If the provider fails, times out or is rate-limited
+but local results exist, the response is 200 with `providerStatus = UNAVAILABLE` (R1 fallback, PROPOSED).
+Without local results: 502 (unavailable or rate-limited) or 504 (timeout) with `manualEntryAllowed = true`
+(US-05, US-31). Provider products are for diary logging only; recipes use the local catalogue.
 
 **Parameters**
 
@@ -1521,6 +1524,7 @@ there are no local results, 504 with `manualEntryAllowed = true` (US-05, US-31).
 |---|---|---|---|---|---|
 | `q` | query | string | yes | min length `2`; max length `100` | Search text, 2-100 characters. |
 | `limit` | query | integer | no | >= `1`; <= `50`; default `20` |  |
+| `external` | query | boolean | no | default `False` | Also ask the external food provider (explicit user action, not on every keystroke). Default false. |
 
 **Responses**
 
@@ -1536,7 +1540,7 @@ Response 200
 
 ```json
 {
-  "providerStatus": "OK",
+  "providerStatus": "NOT_REQUESTED",
   "items": [
     {
       "foodId": 4,
@@ -1546,7 +1550,7 @@ Response 200
       "proteinPer100g": 31.0,
       "fatPer100g": 3.6,
       "carbsPer100g": 0.0,
-      "attribution": null
+      "attribution": "USDA FoodData Central (SR Legacy), public domain (CC0)"
     }
   ]
 }

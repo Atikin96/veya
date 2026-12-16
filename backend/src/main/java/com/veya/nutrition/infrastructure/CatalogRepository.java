@@ -22,7 +22,8 @@ public class CatalogRepository {
             BigDecimal kcalPer100g,
             BigDecimal proteinPer100g,
             BigDecimal fatPer100g,
-            BigDecimal carbsPer100g) {}
+            BigDecimal carbsPer100g,
+            String dataset) {}
 
     public record MealRow(
             long mealId,
@@ -49,11 +50,13 @@ public class CatalogRepository {
         String escaped = SqlLike.escape(text);
         return jdbc.sql(
                         """
-                        SELECT id AS food_id, name, source, kcal_per_100g AS kcal_per100g, protein_per_100g AS protein_per100g,
-                               fat_per_100g AS fat_per100g, carbs_per_100g AS carbs_per100g
-                        FROM food_item
-                        WHERE lower(name) LIKE '%' || :text || '%'
-                        ORDER BY (lower(name) LIKE :text || '%') DESC, lower(name), id
+                        SELECT f.id AS food_id, f.name, f.source, f.kcal_per_100g AS kcal_per100g,
+                               f.protein_per_100g AS protein_per100g, f.fat_per_100g AS fat_per100g,
+                               f.carbs_per_100g AS carbs_per100g, s.dataset
+                        FROM food_item f
+                        LEFT JOIN food_item_source s ON s.food_item_id = f.id
+                        WHERE lower(f.name) LIKE '%' || :text || '%'
+                        ORDER BY (lower(f.name) LIKE :text || '%') DESC, lower(f.name), f.id
                         LIMIT :limit""")
                 .param("text", escaped)
                 .param("limit", limit)
@@ -75,7 +78,7 @@ public class CatalogRepository {
                             kcal_per_100g = EXCLUDED.kcal_per_100g, protein_per_100g = EXCLUDED.protein_per_100g,
                             fat_per_100g = EXCLUDED.fat_per_100g, carbs_per_100g = EXCLUDED.carbs_per_100g, fetched_at = now()
                         RETURNING id AS food_id, name, source, kcal_per_100g AS kcal_per100g, protein_per_100g AS protein_per100g,
-                                  fat_per_100g AS fat_per100g, carbs_per_100g AS carbs_per100g""")
+                                  fat_per_100g AS fat_per100g, carbs_per_100g AS carbs_per100g, NULL AS dataset""")
                 .param("name", f.name())
                 .param("ref", f.externalRef())
                 .param("kcal", f.kcalPer100g())

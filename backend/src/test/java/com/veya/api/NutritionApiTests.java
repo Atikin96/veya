@@ -38,12 +38,20 @@ class NutritionApiTests extends ApiTestSupport {
         TestUser user = newUser("search");
         JsonNode result =
                 expect(200, "GET", "/api/v1/foods?q=CHICK", user.token(), null).json();
-        assertThat(result.get("providerStatus").asString()).isEqualTo("UNAVAILABLE");
+        // the provider is disabled by default (AQ-7): local catalogue only, also when external results are asked for
+        assertThat(result.get("providerStatus").asString()).isEqualTo("DISABLED");
         assertThat(result.get("items").size()).isPositive();
         JsonNode first = result.get("items").get(0);
         assertThat(first.get("name").asString().toLowerCase()).startsWith("chick");
         assertThat(first.get("source").asString()).isEqualTo("LOCAL");
         assertThat(first.has("kcalPer100g")).isTrue();
+        assertThat(first.get("attribution").asString())
+                .isEqualTo("USDA FoodData Central (SR Legacy), public domain (CC0)");
+        assertThat(expect(200, "GET", "/api/v1/foods?q=chick&external=true", user.token(), null)
+                        .json()
+                        .get("providerStatus")
+                        .asString())
+                .isEqualTo("DISABLED");
 
         assertThat(expect(200, "GET", "/api/v1/foods?q=%25%25", user.token(), null)
                         .json()

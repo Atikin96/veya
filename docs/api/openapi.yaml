@@ -680,17 +680,20 @@ paths:
       operationId: searchFoods
       summary: '[IMPLEMENTED] Search the food catalogue'
       description: |
-        Case-insensitive substring search over the local catalogue and the external food provider, normalized to
-        calories and macros per 100 g with the source (US-05). If the provider fails but local results exist, the
-        response is 200 with `providerStatus = UNAVAILABLE` (R1 fallback, PROPOSED). If the provider times out and
-        there are no local results, 504 with `manualEntryAllowed = true` (US-05, US-31).
+        Case-insensitive substring search over the local catalogue and, when `external=true`, the external food
+        provider, normalized to calories and macros per 100 g with the source (US-05). The local catalogue is
+        searched on every call (suitable for search as you type); the provider only on an explicit request, so a
+        client never sends one provider request per keystroke. If the provider fails, times out or is rate-limited
+        but local results exist, the response is 200 with `providerStatus = UNAVAILABLE` (R1 fallback, PROPOSED).
+        Without local results: 502 (unavailable or rate-limited) or 504 (timeout) with `manualEntryAllowed = true`
+        (US-05, US-31). Provider products are for diary logging only; recipes use the local catalogue.
       x-veya-status: IMPLEMENTED
       x-veya-module: nutrition
       x-veya-stories: [US-05, US-31]
       x-veya-acceptance: 'US-05: given a reachable provider, when the user searches, then normalized foods show calories, macros and source; timeout produces a documented error and manual-input option. US-31: stable error code and safe retry/manual route.'
       x-veya-contract-source: PROPOSED
       x-veya-authorization: Authenticated user; catalogue data is not personal.
-      x-veya-notes: 'Provider: Open Food Facts adapter (2 s timeout), disabled by default - enable with VEYA_FOOD_PROVIDER_ENABLED=true (AQ-7: provider choice open). Provider products are cached in the local catalogue (source PROVIDER, attribution set). Fallback as described above, verified against a stub provider in the tests; without a configured provider the result is local only with providerStatus UNAVAILABLE. Sorted by relevance (names starting with the text first, then name). `limit` 1-50, default 20; no pagination (bounded result).'
+      x-veya-notes: 'Provider: Open Food Facts adapter (2 s timeout), disabled by default - enable with VEYA_FOOD_PROVIDER_ENABLED=true (AQ-7: provider choice open). At most 8 provider requests per minute (OFF allows 10 searches/min per IP); HTTP 429/503 from the provider stops requests for Retry-After (default 60 s). Answers are reused per query for 24 h. Provider products are cached in the local catalogue (source PROVIDER, unique per barcode, attribution set). Fallback as described above, verified against a stub provider in the tests; without a configured provider the result is local only with providerStatus DISABLED. Sorted by relevance (names starting with the text first, then name); provider products follow the local matches. `limit` 1-50, default 20; no pagination (bounded result).'
       x-veya-open-questions: [AQ-7 provider fallback behaviour]
       x-veya-postman:
         - name: Search foods "chick"
@@ -706,6 +709,11 @@ paths:
           schema: { type: string, minLength: 2, maxLength: 100 }
           example: chick
         - { $ref: '#/components/parameters/Limit50' }
+        - name: external
+          in: query
+          required: false
+          description: Also ask the external food provider (explicit user action, not on every keystroke). Default false.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: Matching foods.
@@ -713,8 +721,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/FoodSearchResult' }
               example:
-                providerStatus: OK
-                items: [{ foodId: 4, name: 'Chicken breast, cooked', source: LOCAL, kcalPer100g: 165.0, proteinPer100g: 31.0, fatPer100g: 3.6, carbsPer100g: 0.0, attribution: null }]
+                providerStatus: NOT_REQUESTED
+                items: [{ foodId: 4, name: 'Chicken breast, cooked', source: LOCAL, kcalPer100g: 165.0, proteinPer100g: 31.0, fatPer100g: 3.6, carbsPer100g: 0.0, attribution: 'USDA FoodData Central (SR Legacy), public domain (CC0)' }]
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/ProviderUnavailable' }
@@ -2378,12 +2386,12 @@ components:
         proteinPer100g: { type: number, minimum: 0, maximum: 100 }
         fatPer100g: { type: number, minimum: 0, maximum: 100 }
         carbsPer100g: { type: number, minimum: 0, maximum: 100 }
-        attribution: { type: [string, 'null'], description: Provider attribution required by its licence (LEG-7). }
+        attribution: { type: [string, 'null'], description: 'Source credit (LEG-7): Open Food Facts (ODbL) for provider products, USDA FoodData Central (CC0) for the sourced local catalogue; null when no source is recorded.' }
     FoodSearchResult:
       type: object
       required: [providerStatus, items]
       properties:
-        providerStatus: { type: string, enum: [OK, UNAVAILABLE], description: 'UNAVAILABLE = provider failed; only local results are shown (PROPOSED, AQ-7).' }
+        providerStatus: { type: string, enum: [OK, UNAVAILABLE, NOT_REQUESTED, DISABLED], description: 'OK = provider products included; UNAVAILABLE = provider failed, timed out or is rate-limited, only local results are shown (PROPOSED, AQ-7); NOT_REQUESTED = local results only, the provider can be asked with external=true; DISABLED = no provider is configured.' }
         items: { type: array, items: { $ref: '#/components/schemas/FoodItem' } }
     MealCandidate:
       type: object

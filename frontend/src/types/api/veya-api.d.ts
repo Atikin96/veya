@@ -299,10 +299,13 @@ export interface paths {
         };
         /**
          * [IMPLEMENTED] Search the food catalogue
-         * @description Case-insensitive substring search over the local catalogue and the external food provider, normalized to
-         *     calories and macros per 100 g with the source (US-05). If the provider fails but local results exist, the
-         *     response is 200 with `providerStatus = UNAVAILABLE` (R1 fallback, PROPOSED). If the provider times out and
-         *     there are no local results, 504 with `manualEntryAllowed = true` (US-05, US-31).
+         * @description Case-insensitive substring search over the local catalogue and, when `external=true`, the external food
+         *     provider, normalized to calories and macros per 100 g with the source (US-05). The local catalogue is
+         *     searched on every call (suitable for search as you type); the provider only on an explicit request, so a
+         *     client never sends one provider request per keystroke. If the provider fails, times out or is rate-limited
+         *     but local results exist, the response is 200 with `providerStatus = UNAVAILABLE` (R1 fallback, PROPOSED).
+         *     Without local results: 502 (unavailable or rate-limited) or 504 (timeout) with `manualEntryAllowed = true`
+         *     (US-05, US-31). Provider products are for diary logging only; recipes use the local catalogue.
          */
         get: operations["searchFoods"];
         put?: never;
@@ -999,15 +1002,15 @@ export interface components {
             proteinPer100g: number;
             fatPer100g: number;
             carbsPer100g: number;
-            /** @description Provider attribution required by its licence (LEG-7). */
+            /** @description Source credit (LEG-7): Open Food Facts (ODbL) for provider products, USDA FoodData Central (CC0) for the sourced local catalogue; null when no source is recorded. */
             attribution?: string | null;
         };
         FoodSearchResult: {
             /**
-             * @description UNAVAILABLE = provider failed; only local results are shown (PROPOSED, AQ-7).
+             * @description OK = provider products included; UNAVAILABLE = provider failed, timed out or is rate-limited, only local results are shown (PROPOSED, AQ-7); NOT_REQUESTED = local results only, the provider can be asked with external=true; DISABLED = no provider is configured.
              * @enum {string}
              */
-            providerStatus: "OK" | "UNAVAILABLE";
+            providerStatus: "OK" | "UNAVAILABLE" | "NOT_REQUESTED" | "DISABLED";
             items: components["schemas"]["FoodItem"][];
         };
         MealCandidate: {
@@ -2544,6 +2547,8 @@ export interface operations {
                  */
                 q: string;
                 limit?: components["parameters"]["Limit50"];
+                /** @description Also ask the external food provider (explicit user action, not on every keystroke). Default false. */
+                external?: boolean;
             };
             header?: never;
             path?: never;
@@ -2559,7 +2564,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "providerStatus": "OK",
+                     *       "providerStatus": "NOT_REQUESTED",
                      *       "items": [
                      *         {
                      *           "foodId": 4,
@@ -2569,7 +2574,7 @@ export interface operations {
                      *           "proteinPer100g": 31,
                      *           "fatPer100g": 3.6,
                      *           "carbsPer100g": 0,
-                     *           "attribution": null
+                     *           "attribution": "USDA FoodData Central (SR Legacy), public domain (CC0)"
                      *         }
                      *       ]
                      *     }

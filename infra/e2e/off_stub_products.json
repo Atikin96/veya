@@ -1,0 +1,11 @@
+[
+  {"code": "0000000000017", "product_name": "E2E Oat Drink", "brands": "E2E Test Brand",
+   "nutriments": {"energy-kj_100g": 209.2, "proteins_100g": 1, "fat_100g": 1.5, "carbohydrates_100g": 6.6}},
+  {"code": "0000000000024", "product_name": "E2E Oat Bar", "serving_quantity": 40, "serving_quantity_unit": "g",
+   "nutriments": {"energy-kcal_serving": 180, "proteins_serving": 8, "fat_serving": 6, "carbohydrates_serving": 22}},
+  {"code": "0000000000024", "product_name": "E2E Oat Bar duplicate",
+   "nutriments": {"energy-kcal_100g": 1, "proteins_100g": 1, "fat_100g": 1, "carbohydrates_100g": 1}},
+  {"code": "0000000000031", "product_name": "E2E Oat Flakes incomplete", "nutriments": {"energy-kcal_100g": 370}},
+  {"code": "0000000000048", "product_name": "E2E Oat Syrup implausible",
+   "nutriments": {"energy-kcal_100g": 2000, "proteins_100g": 0, "fat_100g": 0, "carbohydrates_100g": 80}}
+]

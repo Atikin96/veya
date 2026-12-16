@@ -429,7 +429,8 @@ jobs:
       VEYA_API_IMAGE: veya-api:candidate
       VEYA_CORS_ALLOWED_ORIGINS: http://localhost:4173
       VEYA_API_URL: http://localhost:8080
-      COMPOSE: docker compose -f infra/docker-compose.yml --profile app
+      # the Open Food Facts adapter is enabled against a deterministic local stub (never the public service)
+      COMPOSE: docker compose -f infra/docker-compose.yml -f infra/e2e/compose.off-stub.yml --profile app
     steps:
       - uses: actions/checkout@v5
       - name: Load the image built in stage 4
@@ -439,7 +440,7 @@ jobs:
       - run: gunzip -c veya-api-image.tar.gz | docker load
       - name: Environment with random secrets (never stored)
         run: sh infra/generate-env.sh
-      - name: Start PostgreSQL 17 and the API (migrations V1-V11 run on start-up)
+      - name: Start PostgreSQL 17, the food-provider stub and the API (migrations V1-V13 run on start-up)
         run: $COMPOSE up -d --no-build
       - uses: actions/setup-node@v4
         with:

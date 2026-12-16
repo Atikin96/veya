@@ -3623,7 +3623,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"providerStatus\": \"OK\",\n  \"items\": [\n    {\n      \"foodId\": 4,\n      \"name\": \"Chicken breast, cooked\",\n      \"source\": \"LOCAL\",\n      \"kcalPer100g\": 165.0,\n      \"proteinPer100g\": 31.0,\n      \"fatPer100g\": 3.6,\n      \"carbsPer100g\": 0.0,\n      \"attribution\": null\n    }\n  ]\n}",
+              "body": "{\n  \"providerStatus\": \"NOT_REQUESTED\",\n  \"items\": [\n    {\n      \"foodId\": 4,\n      \"name\": \"Chicken breast, cooked\",\n      \"source\": \"LOCAL\",\n      \"kcalPer100g\": 165.0,\n      \"proteinPer100g\": 31.0,\n      \"fatPer100g\": 3.6,\n      \"carbsPer100g\": 0.0,\n      \"attribution\": \"USDA FoodData Central (SR Legacy), public domain (CC0)\"\n    }\n  ]\n}",
               "_postman_previewlanguage": "json"
             }
           ]

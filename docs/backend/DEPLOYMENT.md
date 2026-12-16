@@ -27,6 +27,7 @@ Status 2026-11-24 (public deployment added; local and CI status from 2026-11-23)
 | `VEYA_CORS_ALLOWED_ORIGINS` | public: yes | URL(s) of the web client |
 | `VEYA_DOMAIN` | public: yes | DNS name of the API for the HTTPS certificate |
 | `VEYA_JWT_TTL` (PT60M), `VEYA_BCRYPT_STRENGTH` (12), `VEYA_FOOD_PROVIDER_ENABLED` (false), `VEYA_PLAN_TARGET_TOLERANCE_PCT` (20) | no | tuning |
+| `VEYA_FOOD_PROVIDER_CONTACT` (empty), `VEYA_FOOD_PROVIDER_MAX_REQUESTS_PER_MINUTE` (8), `VEYA_FOOD_PROVIDER_CACHE_TTL` (PT24H), `VEYA_FOOD_PROVIDER_CACHE_SIZE` (500) | no | Open Food Facts: contact shown in the User-Agent (set it when the provider is enabled; use a role address, not a personal one), request budget below the provider's 10 searches/min, answer cache |
 
 ## 3. Local Docker deployment (verified)
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./Nutrition.css";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -27,6 +27,7 @@ import {
   type FoodEntry,
   type FoodEntryRequest,
   type FoodItem,
+  type FoodSearchResult,
   type MealSlot,
   type NutritionSummary,
   type Plan,
@@ -42,6 +43,38 @@ const mealIcons = {
 };
 
 const formatNumber = (value: number) => Math.round(value).toLocaleString("en-US");
+
+/** Provider answers of this browser session (memory only), so a repeated search does not ask the provider again. */
+const externalResults = new Map<string, FoodSearchResult>();
+const EXTERNAL_CACHE_SIZE = 50;
+
+function rememberExternal(key: string, result: FoodSearchResult) {
+  externalResults.delete(key);
+  externalResults.set(key, result);
+  if (externalResults.size > EXTERNAL_CACHE_SIZE) {
+    externalResults.delete(externalResults.keys().next().value!);
+  }
+}
+
+function providerMessage(status: FoodSearchResult["providerStatus"]): string {
+  switch (status) {
+    case "OK":
+      return "Includes packaged products from Open Food Facts (ODbL).";
+    case "UNAVAILABLE":
+      return "Open Food Facts is unavailable right now; showing local results only. You can also enter the food manually.";
+    case "DISABLED":
+      return "Packaged-product search is not enabled; showing the local catalogue.";
+    default:
+      return "";
+  }
+}
+
+function searchErrorMessage(e: unknown): string {
+  const apiError = toApiError(e);
+  return apiError.code === "PROVIDER_TIMEOUT" || apiError.code === "PROVIDER_UNAVAILABLE"
+    ? "Food search is unavailable right now. You can enter the food manually."
+    : apiError.message;
+}
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
 /**
@@ -58,6 +91,10 @@ function Nutrition() {
   const [searchQuery, setSearchQuery] = useState("");
   const [foods, setFoods] = useState<FoodItem[]>([]);
   const [providerNote, setProviderNote] = useState("");
+  /** providerStatus of the last search; NOT_REQUESTED offers the explicit provider search. */
+  const [providerStatus, setProviderStatus] = useState<FoodSearchResult["providerStatus"] | null>(null);
+  const [externalBusy, setExternalBusy] = useState(false);
+  const searchQueryRef = useRef("");
   const [selectedFood, setSelectedFood] = useState<FoodItem | null>(null);
   const [entries, setEntries] = useState<FoodEntry[]>([]);
   const [summary, setSummary] = useState<NutritionSummary | null>(null);
@@ -130,32 +167,30 @@ function Nutrition() {
     };
   }, [reloads]);
 
+  useEffect(() => {
+    searchQueryRef.current = searchQuery;
+  }, [searchQuery]);
+
   // Food search, debounced; at least 2 characters (US-05).
   const query = searchQuery.trim();
   useEffect(() => {
     if (query.length < 2) return;
     let active = true;
     const timer = setTimeout(() => {
+      // local catalogue only while typing; the provider is asked on an explicit action (searchExternal)
       nutritionApi
         .searchFoods(query, 10)
         .then((result) => {
           if (!active) return;
           setFoods(result.items);
-          setProviderNote(
-            result.providerStatus === "UNAVAILABLE"
-              ? "The external food database is unavailable; showing local results only."
-              : "",
-          );
+          setProviderStatus(result.providerStatus);
+          setProviderNote(providerMessage(result.providerStatus));
         })
         .catch((e: unknown) => {
           if (!active) return;
           setFoods([]);
-          const apiError = toApiError(e);
-          setProviderNote(
-            apiError.code === "PROVIDER_TIMEOUT" || apiError.code === "PROVIDER_UNAVAILABLE"
-              ? "Food search is unavailable right now. You can enter the food manually."
-              : apiError.message,
-          );
+          setProviderStatus(null);
+          setProviderNote(searchErrorMessage(e));
         });
     }, 300);
     return () => {
@@ -165,6 +200,30 @@ function Nutrition() {
   }, [query]);
 
   const visibleFoods = query.length >= 2 ? foods : [];
+
+  /** US-05: packaged products from Open Food Facts for the current text, cached for this session. */
+  const searchExternal = async () => {
+    const asked = query;
+    setExternalBusy(true);
+    try {
+      const key = asked.toLowerCase();
+      let result = externalResults.get(key);
+      if (!result) {
+        result = await nutritionApi.searchFoods(asked, 10, true);
+        if (result.providerStatus === "OK") rememberExternal(key, result);
+      }
+      if (searchQueryRef.current.trim() !== asked) return; // the text changed meanwhile
+      setFoods(result.items);
+      setProviderStatus(result.providerStatus);
+      setProviderNote(providerMessage(result.providerStatus));
+    } catch (e) {
+      if (searchQueryRef.current.trim() !== asked) return;
+      setProviderStatus("UNAVAILABLE");
+      setProviderNote(searchErrorMessage(e));
+    } finally {
+      setExternalBusy(false);
+    }
+  };
 
   const draft = useMemo(() => {
     const factor = Math.max(0, Number(amount) || 0) / 100;
@@ -617,7 +676,16 @@ function Nutrition() {
                 <p className="nt-hint">
                   {query.length < 2 ? "Type at least 2 characters · values per 100 g" : "Results · per 100 g"}
                 </p>
-                {providerNote && query.length >= 2 && <p className="nt-hint">{providerNote}</p>}
+                {providerNote && query.length >= 2 && (
+                  <p className="nt-hint" role="status">
+                    {providerNote}
+                  </p>
+                )}
+                {providerStatus === "NOT_REQUESTED" && query.length >= 2 && (
+                  <button className="nt-link" type="button" disabled={externalBusy} onClick={searchExternal}>
+                    {externalBusy ? "Searching Open Food Facts..." : "Search packaged products (Open Food Facts)"}
+                  </button>
+                )}
 
                 {visibleFoods.map((food) => (
                   <button

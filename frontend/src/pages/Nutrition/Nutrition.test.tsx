@@ -132,17 +132,91 @@ describe("Nutrition (US-05 to US-08)", () => {
     });
   });
 
+  const offProduct = {
+    foodId: 901,
+    name: "Muesli (Acme)",
+    source: "PROVIDER" as const,
+    kcalPer100g: 370,
+    proteinPer100g: 10,
+    fatPer100g: 6,
+    carbsPer100g: 64,
+    attribution: "Open Food Facts (openfoodfacts.org), ODbL",
+  };
+
+  it("US-05: typing searches the local catalogue only; packaged products are searched on request and cached", async () => {
+    const user = userEvent.setup();
+    vi.mocked(nutritionApi.searchFoods).mockImplementation(async (_q, _limit, external) =>
+      external
+        ? { providerStatus: "OK", items: [offProduct] }
+        : { providerStatus: "NOT_REQUESTED", items: [] },
+    );
+    vi.mocked(nutritionApi.createFoodEntry).mockResolvedValue({ entry: entry(), recoveryRequired: null });
+    renderPage();
+    await screen.findByText(/your food diary is empty/i);
+
+    await user.type(screen.getByLabelText("Name or brand"), "muesli");
+    const offButton = await screen.findByRole("button", { name: /search packaged products/i });
+    expect(nutritionApi.searchFoods).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), true);
+
+    await user.click(offButton);
+    expect(nutritionApi.searchFoods).toHaveBeenCalledWith("muesli", 10, true);
+    const product = await screen.findByRole("button", { name: /muesli \(acme\)/i });
+    expect(product).toHaveTextContent("370 kcal · P 10 · F 6 · C 64 · Open Food Facts (openfoodfacts.org), ODbL");
+    expect(screen.getByText(/includes packaged products from open food facts/i)).toBeInTheDocument();
+
+    await user.click(product);
+    await user.clear(screen.getByLabelText("Amount (g)"));
+    await user.type(screen.getByLabelText("Amount (g)"), "50");
+    await user.click(screen.getByRole("button", { name: "Add to diary" }));
+    expect(nutritionApi.createFoodEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ inputSource: "CATALOG", foodId: 901, portionG: 50, kcal: 185 }),
+    );
+
+    // the same text again: answered from the session cache, no second provider request
+    await user.clear(screen.getByLabelText("Name or brand"));
+    await user.type(screen.getByLabelText("Name or brand"), "muesli");
+    await user.click(await screen.findByRole("button", { name: /search packaged products/i }));
+    expect(await screen.findByRole("button", { name: /muesli \(acme\)/i })).toBeInTheDocument();
+    expect(
+      vi.mocked(nutritionApi.searchFoods).mock.calls.filter(([, , external]) => external === true),
+    ).toHaveLength(1);
+  });
+
   it("offers manual entry when the food provider times out", async () => {
     const user = userEvent.setup();
-    vi.mocked(nutritionApi.searchFoods).mockRejectedValue(
-      new ApiError(504, "PROVIDER_TIMEOUT", "Provider timed out"),
-    );
+    vi.mocked(nutritionApi.searchFoods).mockImplementation(async (_q, _limit, external) => {
+      if (external) throw new ApiError(504, "PROVIDER_TIMEOUT", "Provider timed out");
+      return { providerStatus: "NOT_REQUESTED", items: [] };
+    });
     renderPage();
     await screen.findByText(/your food diary is empty/i);
 
     await user.type(screen.getByLabelText("Name or brand"), "quinoa");
+    await user.click(await screen.findByRole("button", { name: /search packaged products/i }));
 
     expect(await screen.findByText(/you can enter the food manually/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manual entry" })).toBeInTheDocument();
+  });
+
+  it("shows the unavailable state with local results, and no provider action when it is disabled", async () => {
+    const user = userEvent.setup();
+    vi.mocked(nutritionApi.searchFoods).mockImplementation(async (q, _limit, external) => {
+      if (q === "rice") return { providerStatus: "DISABLED", items: [] };
+      return external
+        ? { providerStatus: "UNAVAILABLE", items: [] }
+        : { providerStatus: "NOT_REQUESTED", items: [] };
+    });
+    renderPage();
+    await screen.findByText(/your food diary is empty/i);
+
+    await user.type(screen.getByLabelText("Name or brand"), "yogurt");
+    await user.click(await screen.findByRole("button", { name: /search packaged products/i }));
+    expect(await screen.findByText(/open food facts is unavailable right now/i)).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Name or brand"));
+    await user.type(screen.getByLabelText("Name or brand"), "rice");
+    expect(await screen.findByText(/packaged-product search is not enabled/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /search packaged products/i })).not.toBeInTheDocument();
   });
 
   it("links an entry to the planned meal given in the URL and shows the recovery link", async () => {

@@ -167,8 +167,37 @@ exactly one wins).
 | **Q12 — EDIT decision** | **Implemented (agreed 2026-12-09, option b).** `EDIT` with `edits: [{changeId, action: APPLY/SKIP, mealId?, portionPercent?, exerciseId?, durationMin?, plannedTime?}]` - one choice per change. `RecoveryEdits` validates each edited value (same-slot meal, portion 25–200 %, `HardConstraints`: exclusions, time, equipment) → 400 `INVALID_EDIT` with field errors; `apply_recovery_edit` (V11) re-checks ownership/version under the plan row lock and stores the decision, the choices (`recovery_decision_edit`) and the `RECOVERY_EDITED` version in one transaction. |
 | AQ-4 consent withdrawal effects | withdrawal is recorded; no processing restriction after withdrawing the health-data consent (open) |
 | AQ-5 token lifetime / refresh | 60 min, no refresh (proposed) |
-| AQ-7 food provider | Open Food Facts adapter implemented and tested against a stub, **disabled by default**; not verified against the live service in CI |
+| AQ-7 food provider | Open Food Facts adapter implemented, **disabled by default**; tested against stubs (unit/API tests and the CI browser E2E via `infra/e2e/off_stub.py`), never against the live service in CI - see §12 |
 | AQ-13 rule 3, AQ-14 target range | implemented as proposed (configurable tolerance, default ±20 %) |
 | Public deployment | **live** at https://veya-api-demo.duckdns.org (AWS EC2, verified externally 2026-11-24); deployment is manual (no CD step) — see [`DEPLOYMENT.md`](DEPLOYMENT.md) |
 | Frontend | not part of this repository yet (`frontend/` has only a README) |
 | Caching | not added for the local catalogue: it is bounded (V12: 141 foods / 56 meals / 44 exercises; planners read ≤ 100 candidates) and the NFR-02 benchmark passes without it; no measured need |
+
+## 12. Open Food Facts (US-05, US-31)
+
+Packaged products for **diary logging only**: recipes and plans use the sourced local catalogue
+(`infra/catalogue/README.md`); provider rows are never meal components.
+
+| Aspect | Implementation |
+|---|---|
+| Request | `GET {base-url}/cgi/search.pl?search_simple=1&action=process&json=1&page_size&fields&search_terms` (full-text search exists only in this legacy endpoint; API v2 search filters by tags) |
+| When | only when the client asks (`GET /api/v1/foods?external=true`, a button in the diary); typing searches the local catalogue only, so there is never one provider request per keystroke |
+| Limits | at most `VEYA_FOOD_PROVIDER_MAX_REQUESTS_PER_MINUTE` (8) requests per minute - OFF allows 10 searches/min per IP; HTTP 429/503 stops all requests for `Retry-After` (default 60 s, max 10 min); answers are reused per query for `VEYA_FOOD_PROVIDER_CACHE_TTL` (24 h, LRU of 500); the client also caches answers for the session (memory only) |
+| User-Agent | `VEYA/1.0 (<VEYA_FOOD_PROVIDER_CONTACT>)` as OFF asks; empty contact by default - set a role address when enabling, never a personal one |
+| Timeouts / fallback | 2 s; failure, timeout or rate limit with local matches -> 200 `providerStatus = UNAVAILABLE`; without -> 502/504 with `manualEntryAllowed = true`; `DISABLED` / `NOT_REQUESTED` are reported explicitly |
+| Normalization | per 100 g: `<nutrient>_100g`, else `<nutrient>_serving` × 100 / serving size **only when the size is in grams**; energy from `energy-kcal`, else kJ (`energy-kj` or `energy`) / 4.184; numeric strings accepted; one decimal |
+| Validation | a product missing any of kcal/protein/fat/carbs, with a negative or malformed value, kcal > 900, a macro > 100 g or macros > 100 g in sum is skipped - **never filled with 0** (a stated 0 is kept); duplicate barcodes once; name + first brand |
+| Storage / dedupe | selected products are upserted as `food_item.source = 'PROVIDER'`, unique per `external_ref` (barcode), so they get a stable `foodId`, stay searchable offline and are not duplicated; diary entries copy the values at logging time |
+| Privacy | the browser talks only to the VEYA API; the user's IP and token never reach OFF, and the query text is not logged |
+
+**Licensing.** OFF data: database ODbL 1.0, individual contents DbCL 1.0, images CC BY-SA (images are not used).
+Every provider item carries the attribution "Open Food Facts (openfoodfacts.org), ODbL" in the API and UI. The
+cached rows are a *derived database* of OFF data: they stay identifiable (`source = 'PROVIDER'`, barcode) and separate
+from the CC0 USDA catalogue, so the two form a collective database rather than one merged work. If the derived OFF
+rows are publicly used or distributed (for example a database dump), they must be offered under ODbL with the
+attribution; the USDA rows and VEYA's own data are not affected. OFF data comes "as is" without a warranty of
+accuracy - the UI shows the values and the user confirms the portion before logging.
+
+**Live check (optional, manual).** CI never calls the public service. To smoke-test the adapter by hand, use the
+OFF staging server (`VEYA_FOOD_PROVIDER_URL=https://world.openfoodfacts.net`) with a contact set, one search at a
+time.
