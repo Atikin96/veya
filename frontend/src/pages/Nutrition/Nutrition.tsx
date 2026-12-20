@@ -116,6 +116,10 @@ function Nutrition() {
   const [editing, setEditing] = useState<{ entryId: string; portion: string } | null>(null);
   const [saveAs, setSaveAs] = useState<{ slot: MealSlot; name: string } | null>(null);
   const [reloads, setReloads] = useState(0);
+  /** The date whose diary has been answered by the server (success or error); a different date means "loading". */
+  const [loadedDate, setLoadedDate] = useState<string | null>(null);
+  /** The text whose local search has been answered; a different text means "searching". */
+  const [searchedQuery, setSearchedQuery] = useState("");
 
   // Diary, totals and the plan of the day.
   useEffect(() => {
@@ -134,6 +138,7 @@ function Nutrition() {
         setSummary(totals);
         setPlan(dayPlan);
         setRecoveryRequired(Boolean(dayPlan?.recoveryRequired));
+        setLoadedDate(date);
         if (linkKeyParam && dayPlan) {
           const item = dayPlan.items.find((i) => i.itemKey === linkKeyParam);
           if (item?.mealSlot) {
@@ -143,7 +148,9 @@ function Nutrition() {
         }
       })
       .catch((e: unknown) => {
-        if (active) setError(errorMessage(e));
+        if (!active) return;
+        setError(errorMessage(e));
+        setLoadedDate(date);
       });
     return () => {
       active = false;
@@ -185,12 +192,14 @@ function Nutrition() {
           setFoods(result.items);
           setProviderStatus(result.providerStatus);
           setProviderNote(providerMessage(result.providerStatus));
+          setSearchedQuery(query);
         })
         .catch((e: unknown) => {
           if (!active) return;
           setFoods([]);
           setProviderStatus(null);
           setProviderNote(searchErrorMessage(e));
+          setSearchedQuery(query);
         });
     }, 300);
     return () => {
@@ -200,6 +209,8 @@ function Nutrition() {
   }, [query]);
 
   const visibleFoods = query.length >= 2 ? foods : [];
+  const searching = query.length >= 2 && searchedQuery !== query;
+  const dayLoading = loadedDate !== date;
 
   /** US-05: packaged products from Open Food Facts for the current text, cached for this session. */
   const searchExternal = async () => {
@@ -602,9 +613,15 @@ function Nutrition() {
             </Link>
           </div>
 
-          {MEAL_SLOTS.map(renderMeal)}
+          {dayLoading && !error && (
+            <p className="nt-hint" role="status" aria-busy="true">
+              Loading your diary...
+            </p>
+          )}
 
-          {plannedMeals.length === 0 && entries.length === 0 && (
+          {!dayLoading && MEAL_SLOTS.map(renderMeal)}
+
+          {!dayLoading && plannedMeals.length === 0 && entries.length === 0 && (
             <div className="nt-note">
               <Sparkles size={18} />
               <div>
@@ -676,7 +693,12 @@ function Nutrition() {
                 <p className="nt-hint">
                   {query.length < 2 ? "Type at least 2 characters · values per 100 g" : "Results · per 100 g"}
                 </p>
-                {providerNote && query.length >= 2 && (
+                {searching && (
+                  <p className="nt-hint" role="status" aria-busy="true">
+                    Searching...
+                  </p>
+                )}
+                {providerNote && query.length >= 2 && !searching && (
                   <p className="nt-hint" role="status">
                     {providerNote}
                   </p>
@@ -706,7 +728,7 @@ function Nutrition() {
                   </button>
                 ))}
 
-                {query.length >= 2 && visibleFoods.length === 0 && !providerNote && (
+                {query.length >= 2 && !searching && visibleFoods.length === 0 && !providerNote && (
                   <p className="nt-hint">No matching foods found.</p>
                 )}
               </div>

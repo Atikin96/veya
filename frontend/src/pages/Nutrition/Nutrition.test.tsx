@@ -86,6 +86,42 @@ describe("Nutrition (US-05 to US-08)", () => {
     expect(await screen.findByText(/set a daily energy target/i)).toBeInTheDocument();
   });
 
+  it("shows a loading state for the diary until the server has answered, without a flash of the empty diary", async () => {
+    let finish: (value: FoodEntry[]) => void = () => undefined;
+    vi.mocked(nutritionApi.getFoodEntries).mockReturnValue(
+      new Promise<FoodEntry[]>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderPage();
+
+    expect(screen.getByText(/loading your diary/i)).toBeInTheDocument();
+    expect(screen.queryByText(/your food diary is empty/i)).not.toBeInTheDocument();
+
+    finish([]);
+    expect(await screen.findByText(/your food diary is empty/i)).toBeInTheDocument();
+    expect(screen.queryByText(/loading your diary/i)).not.toBeInTheDocument();
+  });
+
+  it("shows a searching state while the catalogue search is pending", async () => {
+    const user = userEvent.setup();
+    let finish: (value: Awaited<ReturnType<typeof nutritionApi.searchFoods>>) => void = () => undefined;
+    vi.mocked(nutritionApi.searchFoods).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderPage();
+    await screen.findByText(/your food diary is empty/i);
+
+    await user.type(screen.getByLabelText(/name or brand/i), "chicken");
+    expect(await screen.findByText("Searching...")).toBeInTheDocument();
+
+    finish({ providerStatus: "NOT_REQUESTED", items: [] });
+    expect(await screen.findByText(/no matching foods found/i)).toBeInTheDocument();
+    expect(screen.queryByText("Searching...")).not.toBeInTheDocument();
+  });
+
   it("searches only from 2 characters and logs a catalogue food with scaled values", async () => {
     const user = userEvent.setup();
     vi.mocked(nutritionApi.searchFoods).mockResolvedValue({
