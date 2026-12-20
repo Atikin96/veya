@@ -69,6 +69,16 @@ describe("Registration (US-01)", () => {
     expect(screen.queryByLabelText(/name/i)).toBeNull();
   });
 
+  it("does not crash when the API answers with something other than a list of documents", async () => {
+    vi.mocked(authApi.getConsentDocuments).mockResolvedValue(
+      "<!doctype html><html></html>" as unknown as ConsentDocument[],
+    );
+    renderPage();
+
+    expect(await screen.findByText(/unexpected answer/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Create your account" })).toBeInTheDocument();
+  });
+
   it("shows validation errors and does not call the API for an empty form", async () => {
     const user = userEvent.setup();
     renderPage();

@@ -52,7 +52,15 @@ function Registration() {
     authApi
       .getConsentDocuments()
       .then((docs) => {
-        if (active) setDocuments(docs);
+        if (!active) return;
+        if (Array.isArray(docs)) {
+          setDocuments(docs);
+        } else {
+          // e.g. an HTML page from a wrong API address instead of the list of documents
+          setDocumentsError(
+            "The server returned an unexpected answer. Check the API address and try again.",
+          );
+        }
       })
       .catch((error: unknown) => {
         if (active) setDocumentsError(toApiError(error).message);
