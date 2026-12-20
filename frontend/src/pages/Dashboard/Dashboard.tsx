@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import "./Dashboard.css";
 import dinner from "../../assets/images/dinner.png";
-import { useAuth } from "../../auth/AuthContext";
 import { planApi } from "../../api/plan.api";
 import { toApiError } from "../../api/errors";
 import { SLOT_LABELS, type DaySummary, type PlanItem } from "../../api/types";
@@ -47,7 +46,6 @@ type Loaded = { date: string; summary: DaySummary | null; error: string };
 function Dashboard() {
   const [params, setParams] = useSearchParams();
   const date = params.get("date") ?? todayIso();
-  const { account } = useAuth();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
@@ -68,7 +66,6 @@ function Dashboard() {
   const current = loaded?.date === date ? loaded : null;
   const summary = current?.summary ?? null;
   const today = todayIso();
-  const displayName = account?.email ?? "there";
   const welcome =
     summary !== null &&
     date === today &&
@@ -80,23 +77,10 @@ function Dashboard() {
     <div className="dashboard">
       <div className="dashboard-heading">
         <div className="dashboard-heading-info">
-          <h1>
-            {welcome
-              ? `Welcome to VEYA, ${displayName}!`
-              : `Hello, ${displayName}`}
-          </h1>
+          <h1>{welcome ? "Welcome to VEYA!" : "Hello!"}</h1>
           <p>Your plan fits your life, not the other way around.</p>
         </div>
-        {welcome ? (
-          <div className="dashboard-actions">
-            <Link to={`/plan/create?date=${date}`} className="add-entry-button">
-              + Create my plan
-            </Link>
-            <Link to="/nutrition" className="add-entry-button">
-              + Add first meal
-            </Link>
-          </div>
-        ) : (
+        {!welcome && (
           <Link to={`/nutrition?date=${date}`} className="add-entry-button">
             + Add entry
           </Link>
@@ -167,12 +151,14 @@ function WelcomeCard({ date }: { date: string }) {
           compares what you planned with what you actually did and helps you
           adjust the rest of the day.
         </p>
-        <Link to={`/plan/create?date=${date}`} className="welcome-button">
-          Create your daily plan →
-        </Link>
-        <Link to="/nutrition" className="welcome-button">
-          Open nutrition diary →
-        </Link>
+        <div className="welcome-actions">
+          <Link to={`/plan/create?date=${date}`} className="welcome-button">
+            Create your daily plan →
+          </Link>
+          <Link to="/nutrition" className="welcome-button">
+            Open nutrition diary →
+          </Link>
+        </div>
         <div className="welcome-features">
           <div>
             <CircleCheck size={17} />

@@ -143,7 +143,11 @@ describe("Dashboard (US-20)", () => {
     renderAt("/");
 
     expect(await screen.findByRole("heading", { name: /welcome to veya/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /add first meal/i })).toHaveAttribute("href", "/nutrition");
+    expect(screen.getByRole("link", { name: /open nutrition diary/i })).toHaveAttribute("href", "/nutrition");
+    expect(screen.getByRole("link", { name: /create your daily plan/i })).toHaveAttribute(
+      "href",
+      `/plan/create?date=${todayIso()}`,
+    );
   });
 
   it("shows the server error", async () => {
@@ -155,4 +159,3 @@ describe("Dashboard (US-20)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The VEYA server cannot be reached.");
   });
 });
-

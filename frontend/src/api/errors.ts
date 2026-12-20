@@ -49,6 +49,16 @@ function isProblem(data: unknown): data is Problem {
   );
 }
 
+/** Plain-language texts for responses that are not RFC 9457 problem documents (for example from a proxy). */
+const STATUS_MESSAGES: Record<number, string> = {
+  401: "Your session has expired. Please sign in again.",
+  403: "You do not have access to this action.",
+  404: "We could not find what you were looking for.",
+  500: "Something went wrong on our side. Your data is unchanged; please try again.",
+  502: "The VEYA server is temporarily unavailable. Please try again in a moment.",
+  503: "The VEYA server is temporarily unavailable. Please try again in a moment.",
+};
+
 /** Converts any thrown value into an ApiError with a user-readable message. */
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
@@ -74,7 +84,8 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError(
       error.response.status,
       "UNKNOWN",
-      `The server answered with status ${error.response.status}.`,
+      STATUS_MESSAGES[error.response.status] ??
+        `The server answered with status ${error.response.status}.`,
     );
   }
   return new ApiError(
