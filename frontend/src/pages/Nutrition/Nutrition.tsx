@@ -525,6 +525,13 @@ function Nutrition() {
               onClick={() => {
                 setMealSlot(slot);
                 if (planned && canLink(planned)) setLinkKey(planned.itemKey);
+                setTab("search");
+                // bring the user to the search field of the Add food panel for this meal
+                setTimeout(() => {
+                  const field = document.getElementById("nt-search");
+                  field?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+                  field?.focus();
+                }, 0);
               }}
               type="button"
             >
@@ -534,10 +541,10 @@ function Nutrition() {
         </div>
 
         {saveAs?.slot === slot && (
-          <div className="nt-entry-actions">
+          <div className="nt-saveas">
             <input
               aria-label="Saved meal name"
-              placeholder="e.g. My usual breakfast"
+              placeholder="Meal name"
               value={saveAs.name}
               maxLength={100}
               onChange={(e) => setSaveAs({ slot, name: e.target.value })}

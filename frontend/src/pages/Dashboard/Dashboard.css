@@ -337,6 +337,17 @@
   font-weight: 600;
 }
 
+.remaining-info a {
+  color: #286247;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.remaining-info a:hover {
+  text-decoration: underline;
+}
+
 .macros {
   display: flex;
   flex-direction: column;
@@ -478,6 +489,12 @@
 }
 
 .outline-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+  white-space: nowrap;
   min-height: 34px;
   padding: 0 14px;
   border: 1px solid #e2e8e0;
@@ -496,6 +513,10 @@
 
 .activity {
   padding-top: 18px;
+}
+
+.activity .outline-button {
+  margin-top: 14px;
 }
 
 .activity-row {
