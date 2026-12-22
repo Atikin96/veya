@@ -124,7 +124,7 @@ function RecoveryReview({ planId, onRestart }: { planId: string; onRestart: () =
 
   if (state.kind === "loading") {
     return (
-      <div className="plan-review">
+      <div className="plan-review" role="status" aria-busy="true">
         <h1>Preparing your plan adjustment...</h1>
       </div>
     );

@@ -315,7 +315,7 @@ function Workouts() {
             </div>
 
             {loading ? (
-              <p>Loading activities...</p>
+              <p role="status" aria-busy="true">Loading activities...</p>
             ) : filter === "planned" ? (
               plannedWorkouts.length === 0 ? (
                 <div className="wk-empty">
@@ -435,7 +435,7 @@ function Workouts() {
         </div>
 
         {loading ? (
-          <p>Loading exercise catalog...</p>
+          <p role="status" aria-busy="true">Loading exercise catalog...</p>
         ) : filteredExercises.length === 0 ? (
           <div className="wk-card">
             <p>No exercises found. Try another search.</p>

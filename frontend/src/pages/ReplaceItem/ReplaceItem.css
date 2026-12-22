@@ -449,3 +449,13 @@ button.rp-cancel {
   background: none;
   cursor: pointer;
 }
+
+.rp-compare-text strong {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rp-compare > div {
+  min-width: 0;
+}

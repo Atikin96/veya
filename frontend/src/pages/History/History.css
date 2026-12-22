@@ -442,3 +442,9 @@
     align-items: flex-start;
   }
 }
+@media (max-width: 768px) {
+  .hs-tabs button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

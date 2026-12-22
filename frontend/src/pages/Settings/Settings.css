@@ -132,6 +132,7 @@
 .st-card input[type="text"],
 .st-card input[type="number"],
 .st-card input:not([type]),
+.st-card input[type="date"],
 .st-card select {
   width: 100%;
   height: 40px;
@@ -411,6 +412,14 @@
   font-size: 10px;
 }
 
+.st-card-head input {
+  width: auto;
+}
+
+.st-card input[readonly] {
+  background: #f6f8f5;
+}
+
 @media (max-width: 1100px) {
   .st-layout {
     grid-template-columns: 1fr;
@@ -445,5 +454,10 @@
 
   .st-card {
     padding: 16px;
+  }
+}
+@media (max-width: 768px) {
+  .st-tabs button {
+    min-height: 44px;
   }
 }

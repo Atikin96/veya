@@ -498,6 +498,29 @@
   text-decoration: none;
 }
 
+/* action buttons with icons, disabled state (added) */
+.pr-accept,
+.pr-edit,
+.pr-decline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 40px;
+}
+
+.pr-accept:disabled,
+.pr-edit:disabled,
+.pr-decline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pr-accept:disabled:hover {
+  background: #286247;
+}
+
 @media (max-width: 1100px) {
   .pr-layout {
     grid-template-columns: 1fr;
@@ -540,5 +563,12 @@
 
   .pr-buttons {
     flex-wrap: wrap;
+  }
+}
+@media (max-width: 768px) {
+  .pr-accept,
+  .pr-edit,
+  .pr-decline {
+    min-height: 44px;
   }
 }

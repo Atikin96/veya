@@ -205,3 +205,10 @@
     align-items: flex-start;
   }
 }
+
+@media (max-width: 768px) {
+  .pd-actions a,
+  .pd-actions button {
+    min-height: 44px;
+  }
+}

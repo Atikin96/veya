@@ -263,7 +263,7 @@ function ReplaceItem() {
                 )}
               </>
             ) : (
-              <div className="rp-compare">
+              <div className="rp-compare rp-compare-text">
                 <div>
                   <span>Before</span>
                   <strong>{item.exercise?.name}</strong>
