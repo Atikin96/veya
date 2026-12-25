@@ -461,3 +461,38 @@
     min-height: 44px;
   }
 }
+
+.settings,
+.st-layout > *,
+.st-row > *,
+.st-input-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.st-heading h1 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .st-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .st-row-2,
+  .st-row-3,
+  .st-row-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .st-checks {
+    gap: 12px 20px;
+  }
+
+  .st-card-head,
+  .st-account-buttons {
+    flex-wrap: wrap;
+  }
+}
