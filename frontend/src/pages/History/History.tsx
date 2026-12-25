@@ -114,6 +114,11 @@ function DayContent({ date, records }: { date: string; records: DayRecords }) {
   const items = [...(plan?.items ?? [])].sort(byTime);
   const sortedFoods = [...foods].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const sortedActivities = [...activities].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  /** Food and activity records of the day in the order they were logged. */
+  const logged = [
+    ...sortedFoods.map((entry) => ({ kind: "food" as const, entry })),
+    ...sortedActivities.map((entry) => ({ kind: "activity" as const, entry })),
+  ].sort((a, b) => a.entry.createdAt.localeCompare(b.entry.createdAt));
 
   return (
     <>
@@ -212,24 +217,25 @@ function DayContent({ date, records }: { date: string; records: DayRecords }) {
           </div>
           <div className="hs-card hs-day">
             {sortedFoods.length === 0 && sortedActivities.length === 0 && <p>Nothing was logged for this day.</p>}
-            {sortedFoods.map((entry) => (
-              <div className="hs-entry" key={entry.entryId}>
-                <span className="hs-time">{loggedAt(entry.createdAt)}</span>
-                <span className="hs-entry-name">
-                  {SLOT_LABELS[entry.mealSlot]} · {entry.foodName} · {Math.round(entry.portionG)} g
-                </span>
-                <strong>{kcal(entry.kcal)} kcal</strong>
-              </div>
-            ))}
-            {sortedActivities.map((entry) => (
-              <div className="hs-entry" key={entry.entryId}>
-                <span className="hs-time">{loggedAt(entry.createdAt)}</span>
-                <span className="hs-entry-name">
-                  {entry.exerciseName} · {ACTIVITY_LABELS[entry.status]}
-                </span>
-                <strong>{entry.durationMin != null ? `${entry.durationMin} min` : "—"}</strong>
-              </div>
-            ))}
+            {logged.map(({ kind, entry }) =>
+              kind === "food" ? (
+                <div className="hs-entry" key={entry.entryId}>
+                  <span className="hs-time">{loggedAt(entry.createdAt)}</span>
+                  <span className="hs-entry-name">
+                    {SLOT_LABELS[entry.mealSlot]} · {entry.foodName} · {Math.round(entry.portionG)} g
+                  </span>
+                  <strong>{kcal(entry.kcal)} kcal</strong>
+                </div>
+              ) : (
+                <div className="hs-entry" key={entry.entryId}>
+                  <span className="hs-time">{loggedAt(entry.createdAt)}</span>
+                  <span className="hs-entry-name">
+                    {entry.exerciseName} · {ACTIVITY_LABELS[entry.status]}
+                  </span>
+                  <strong>{entry.durationMin != null ? `${entry.durationMin} min` : "—"}</strong>
+                </div>
+              ),
+            )}
             <div className="hs-day-footer">
               <span>
                 {sortedFoods.length} food {sortedFoods.length === 1 ? "entry" : "entries"}

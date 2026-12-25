@@ -7,7 +7,7 @@ import { errorMessage, toApiError } from "../../api/errors";
 import { SLOT_LABELS, type Plan, type PlanItem } from "../../api/types";
 import { formatLongDate, shortTime, todayIso } from "../../utils/date";
 import "./PlanDay.css";
-import { CHANGE_REASONS, STATUS_LABELS } from "../../utils/plan-labels";
+import { CHANGE_REASONS, STATUS_LABELS, byTime } from "../../utils/plan-labels";
 
 /**
  * The active plan version of a day (US-09/US-12), its items and statuses (US-13/US-14), replacements (US-10/US-14)
@@ -164,7 +164,7 @@ function PlanDay() {
           )}
 
           <ul className="pd-items">
-            {plan.items.map((item) => (
+            {[...plan.items].sort(byTime).map((item) => (
               <li key={item.itemKey} className={`pd-item pd-${item.status.toLowerCase()}`}>
                 <span className="pd-icon">
                   {item.itemType === "MEAL" ? <Utensils size={16} /> : <Dumbbell size={16} />}

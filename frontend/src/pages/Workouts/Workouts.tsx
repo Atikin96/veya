@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus, Dumbbell, Check, CircleCheck, Search, Activity, Footprints, X, CalendarClock } from "lucide-react";
+import {
+  Plus,
+  Dumbbell,
+  Check,
+  CircleCheck,
+  CircleX,
+  RefreshCw,
+  Search,
+  Activity,
+  Footprints,
+  X,
+  CalendarClock,
+} from "lucide-react";
 import { workoutsApi } from "../../api/workouts.api";
 import { planApi } from "../../api/plan.api";
 import { errorMessage, toApiError } from "../../api/errors";
@@ -23,6 +35,8 @@ const STATUS_CLASSES: Record<ActivityStatus, string> = {
   SKIPPED: "skipped",
   CHANGED: "modified",
 };
+
+const STATUS_ICONS = { COMPLETED: CircleCheck, SKIPPED: CircleX, CHANGED: RefreshCw } as const;
 
 function getEquipmentLabel(equipment: string[]): string {
   if (equipment.length === 0) return "No equipment";
@@ -365,9 +379,11 @@ function Workouts() {
                 </button>
               </div>
             ) : (
-              filteredEntries.map((entry) => (
+              filteredEntries.map((entry) => {
+                const StatusIcon = STATUS_ICONS[entry.status];
+                return (
                 <div className="wk-card wk-done" key={entry.entryId}>
-                  <CircleCheck size={22} />
+                  <StatusIcon size={22} />
                   <div>
                     <strong>{entry.exerciseName}</strong>
                     <span>
@@ -379,7 +395,8 @@ function Workouts() {
                     {STATUS_LABELS[entry.status]}
                   </span>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 

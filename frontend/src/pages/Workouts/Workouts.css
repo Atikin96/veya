@@ -353,7 +353,9 @@
 }
 
 .wk-change .wk-primary {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 14px;
 }
 
@@ -548,6 +550,17 @@ a.wk-primary {
   padding: 14px 16px;
   background: #fbfcfb;
   border-color: #edf1eb;
+}
+
+.wk-card > h2 {
+  margin: 0 0 12px;
+  color: #233a30;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.wk-heading p .wk-link {
+  margin-left: 8px;
 }
 
 @media (max-width: 1100px) {

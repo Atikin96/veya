@@ -177,7 +177,13 @@
   line-height: 1.45;
 }
 
-.recovery-card-content button {
+.recovery-card-content :is(button, .recovery-review-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+  white-space: nowrap;
   min-height: 43px;
   padding: 0 18px;
   flex-shrink: 0;
@@ -191,7 +197,7 @@
   transition: background-color 0.2s ease;
 }
 
-.recovery-card-content button:hover {
+.recovery-card-content :is(button, .recovery-review-button):hover {
   background-color: #194831;
 }
 
@@ -723,7 +729,7 @@
     padding: 18px;
   }
 
-  .recovery-card-content button {
+  .recovery-card-content :is(button, .recovery-review-button) {
     padding: 0 12px;
     font-size: 12px;
   }
@@ -744,13 +750,23 @@
   }
 
   .week-calendar {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 4px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
   }
 
-  .calendar-input {
-    grid-column: 1 / -1;
-    width: 100%;
+  .week-calendar .day-item {
+    flex: 0 0 64px;
+    min-height: 48px;
+    font-size: 12px;
+    scroll-snap-align: start;
+  }
+
+  .week-calendar .calendar-input {
+    flex: 0 0 150px;
+    width: 150px;
   }
 
   .day-item {
@@ -794,7 +810,7 @@
     margin-top: 2px;
   }
 
-  .recovery-card-content button {
+  .recovery-card-content :is(button, .recovery-review-button) {
     grid-column: 1 / -1;
     width: 100%;
     min-height: 46px;
