@@ -329,7 +329,7 @@ function DayContent({ date, summary }: { date: string; summary: DaySummary }) {
             <div className="activity-row">
               <CircleCheck size={18} className="activity-icon" />
               <div>
-                <h4>Activity</h4>
+                <h3>Activity</h3>
                 <p>
                   {activity.completedWorkoutMin} of {activity.plannedWorkoutMin}{" "}
                   planned minutes done

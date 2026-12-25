@@ -534,3 +534,21 @@ button.nt-result {
   align-items: center;
   gap: 6px;
 }
+
+/* Touch targets of at least 24 x 24 px (WCAG 2.2, 2.5.8) */
+.nt-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.nt-today {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.nt-today button {
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+}
