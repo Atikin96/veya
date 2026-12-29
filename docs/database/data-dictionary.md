@@ -3,7 +3,7 @@
 > Generated from the PostgreSQL 17 catalog of schema `veya` by `infra/postgres/scripts/data_dictionary.sql`.
 > Descriptions are the `COMMENT ON` texts from the Flyway migrations. Do not edit by hand - regenerate.
 
-Schema version: **V13** (Flyway). Tables: **33**, views: **7**, routines: **26**, triggers: **27**.
+Schema version: **V14** (Flyway). Tables: **33**, views: **7**, routines: **27**, triggers: **28**.
 
 Conventions: `uuid` keys for user-owned records (not guessable), identity `bigint`/`smallint` keys for catalogue
 rows, natural code keys for reference vocabularies; `timestamptz` for instants, `date`/`time` for local plan
@@ -1052,6 +1052,7 @@ Columns: `proposal_id` (uuid), `daily_plan_id` (uuid), `user_id` (uuid), `plan_d
 | `deviation_event_after_insert()` | function | DEFINER | Trigger function (see triggers below). |
 | `deviation_event_before_insert()` | function | INVOKER | Trigger function (see triggers below). |
 | `deviation_event_guard()` | function | INVOKER | Trigger function (see triggers below). |
+| `deviation_event_resolved_not_before_detected()` | function | INVOKER | Trigger: a deviation is never resolved before it was detected; raises resolved_at to detected_at when now() of the resolving transaction is earlier (clock step or overlapping transactions, V14). |
 | `evaluate_meal_deviation(p_plan_item_id uuid)` | function | DEFINER | US-15 rule 1 with Q14: records a KCAL_DIFFERENCE deviation for a completed meal when the sum of the diary entries linked to the item (any plan version) differs from the plan by >= threshold; a completed meal without linked entries has unknown nutrition and records nothing. |
 | `export_user_data(p_user_id uuid)` | function | INVOKER | LEG-4 / Q6: minimal JSON export of one user's own records (no password hash). NULL if the user does not exist. |
 | `food_entry_after_change()` | function | DEFINER | Trigger function (see triggers below). |
@@ -1067,7 +1068,7 @@ Columns: `proposal_id` (uuid), `daily_plan_id` (uuid), `user_id` (uuid), `plan_d
 | `recovery_edit_rows(p_edits jsonb)` | function | INVOKER | Parses the JSON edits of an EDIT decision (US-18) into typed rows; used only by apply_recovery_edit. |
 | `recovery_proposal_before_insert()` | function | INVOKER | Trigger function (see triggers below). |
 | `reject_update()` | function | INVOKER | Trigger: rejects UPDATE on append-only tables (history is never rewritten). |
-| `set_updated_at()` | function | INVOKER | Trigger: maintains updated_at on every UPDATE. |
+| `set_updated_at()` | function | INVOKER | Trigger: maintains updated_at on every UPDATE as GREATEST(now(), previous updated_at, created_at), so it never moves backwards when the wall clock is stepped back or the updating transaction started before the row was last written (V14). |
 | `user_consent_guard()` | function | INVOKER | Trigger function (see triggers below). |
 
 ## Triggers
@@ -1085,6 +1086,7 @@ Columns: `proposal_id` (uuid), `daily_plan_id` (uuid), `user_id` (uuid), `plan_d
 | `deviation_event_after_insert` | `deviation_event` | AFTER | INSERT | `deviation_event_after_insert` |
 | `deviation_event_before_insert` | `deviation_event` | BEFORE | INSERT | `deviation_event_before_insert` |
 | `deviation_event_guard` | `deviation_event` | BEFORE | UPDATE | `deviation_event_guard` |
+| `deviation_event_resolved_not_before_detected` | `deviation_event` | BEFORE | UPDATE | `deviation_event_resolved_not_before_detected` |
 | `food_entry_after_change` | `food_entry` | AFTER | INSERT OR UPDATE | `food_entry_after_change` |
 | `food_entry_guard` | `food_entry` | BEFORE | INSERT OR UPDATE | `food_entry_guard` |
 | `food_entry_set_updated_at` | `food_entry` | BEFORE | UPDATE | `set_updated_at` |

@@ -58,13 +58,13 @@ class SchemaStructureTests extends DatabaseTestSupport {
             "v_recovery_proposal_overview");
 
     @Test
-    @DisplayName("Flyway applied V1..V11 successfully; V1 baseline is preserved")
+    @DisplayName("Flyway applied V1..V14 successfully; V1 baseline is preserved")
     void allMigrationsApplied() {
         List<String> versions = owner.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank",
                 String.class);
 
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14");
     }
 
     @Test
